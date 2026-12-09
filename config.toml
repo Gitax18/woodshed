@@ -60,11 +60,20 @@ kind = "sam"
 # backend: "remote" (GPU service over HTTPS), "torch" (official code, CUDA box),
 #          "mlx" (mlx-audio port, Apple Silicon, experimental), or "none"
 backend = "${SAM_BACKEND:-remote}"
-model_id = "facebook/sam-audio-base"   # gated: request access on Hugging Face first
+model_id = "${SAM_MODEL_ID:-facebook/sam-audio-base}"   # gated: request access on Hugging Face first
+                                                        # (facebook/sam-audio-small needs less memory)
 remote_url = "${GPU_SERVICE_URL:-http://127.0.0.1:8001}"
 remote_token = "${GPU_SERVICE_TOKEN:-}"
 chunk_s = 20.0               # SAM sees mono 48 kHz windows of this length...
 overlap_s = 2.0              # ...crossfaded over this overlap (tuned in M0)
+min_chunk_s = 5.0            # on a GPU out-of-memory error the window is halved and retried, down to this
+# torch backend only:
+device = "cuda"
+dtype = "${SAM_DTYPE:-float32}"  # float32 (as in the official examples) | bfloat16 (about half the memory;
+                                 # what community reports use) | float16 (reported to break separation) | auto
+drop_modules = []            # top-level submodules to delete after loading, to save memory, e.g. the span
+                             # predictor when predict_spans = false. Names: see `python -m app.cli doctor --sam`
+load_kwargs = {}             # extra keyword arguments for SAMAudio.from_pretrained ("none" -> None)
 output_mode = "mask"         # "mask": SAM output -> soft T-F mask applied to the stereo input (exact partition)
                              # "raw":  SAM's own mono 48 kHz codec output, resampled (for comparison)
 reranking_candidates = 1

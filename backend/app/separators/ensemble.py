@@ -43,7 +43,7 @@ class EnsembleSeparator(Separator):
 
     def _separate(self, audio: np.ndarray, targets: set[str], progress: ProgressFn) -> Stems:
         acc = np.zeros_like(audio)
-        for i, (member, weight) in enumerate(zip(self.members, self.weights)):
+        for i, (member, weight) in enumerate(zip(self.members, self.weights, strict=True)):
             est = member.separate(audio, {self.target},
                                   progress=lambda f, i=i: progress((i + f) / len(self.members)))
             acc += weight * est[self.target]

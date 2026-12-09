@@ -14,3 +14,6 @@ eval/testset/*/
 .env
 node_modules/
 frontend/dist/
+# separation output and uploaded songs (app.cli, Colab notebook)
+results/
+songs_in/

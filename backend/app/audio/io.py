@@ -30,3 +30,14 @@ def write_wav(path: str | os.PathLike[str], audio: np.ndarray, sample_rate: int,
     data = audio.T if audio.ndim == 2 else audio
     sf.write(str(path), data, sample_rate, subtype=subtype)
     return path
+
+
+def encode_mp3(src: str | os.PathLike[str], dest: str | os.PathLike[str], bitrate: str = "192k") -> Path:
+    """Encode an audio file (e.g. a WAV stem) to MP3 with ffmpeg's libmp3lame."""
+    dest = Path(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    cmd = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(src), "-c:a", "libmp3lame", "-b:a", bitrate, str(dest)]
+    proc = subprocess.run(cmd, capture_output=True, check=False)
+    if proc.returncode != 0:
+        raise RuntimeError(f"ffmpeg failed to encode {dest}: {proc.stderr.decode(errors='replace')[:300]}")
+    return dest

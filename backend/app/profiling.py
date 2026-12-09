@@ -60,7 +60,7 @@ class PeakMemory:
         while not self._stop.wait(self.interval_s):
             self._sample()
 
-    def __enter__(self) -> "PeakMemory":
+    def __enter__(self) -> PeakMemory:
         self.report.rss_start_mb = self._proc.memory_info().rss / MB
         if self._cuda:
             _torch().cuda.reset_peak_memory_stats()
@@ -79,7 +79,7 @@ class PeakMemory:
 
 
 class Timer:
-    def __enter__(self) -> "Timer":
+    def __enter__(self) -> Timer:
         self.start = time.perf_counter()
         self.seconds = 0.0
         return self

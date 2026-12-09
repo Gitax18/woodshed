@@ -29,7 +29,8 @@ def make_sam_backend(spec: dict[str, Any], backend: str | None = None) -> SamBac
 
         return RemoteSamBackend(spec["remote_url"], spec.get("remote_token", ""))
     if kind == "torch":
-        return TorchSamBackend(model_id, device=spec.get("device", "cuda"))
+        return TorchSamBackend(model_id, device=spec.get("device", "cuda"), dtype=spec.get("dtype", "float32"),
+                               drop=list(spec.get("drop_modules", [])), load_kwargs=spec.get("load_kwargs", {}))
     if kind == "mlx":
         return MlxSamBackend(model_id)
     if kind == "fake":
@@ -104,6 +105,7 @@ class Registry:
             return SamAudioSeparator(
                 name, backend=make_sam_backend(merged, self.sam_backend), prompts=merged["prompts"],
                 chunk_s=float(merged.get("chunk_s", 20.0)), overlap_s=float(merged.get("overlap_s", 2.0)),
+                min_chunk_s=float(merged.get("min_chunk_s", 5.0)),
                 output_mode=merged.get("output_mode", "mask"),
                 reranking_candidates=int(merged.get("reranking_candidates", 1)),
                 predict_spans=bool(merged.get("predict_spans", False)),

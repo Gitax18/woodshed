@@ -1,11 +1,10 @@
 import numpy as np
 import pytest
-from fastapi.testclient import TestClient
-
 from app.separators import OTHER
 from app.separators.fake import FakeSamBackend
 from app.separators.remote import RemoteSamBackend, pack_npz, unpack_npz
 from app.separators.sam_audio import SamAudioSeparator
+from fastapi.testclient import TestClient
 from gpu_service.server import create_app
 
 TOKEN = "test-token"

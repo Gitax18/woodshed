@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import gc
 from abc import ABC, abstractmethod
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 
@@ -60,10 +61,10 @@ class Separator(ABC):
     def loaded(self) -> bool:
         return self._loaded
 
-    def _load(self) -> None:  # pragma: no cover - trivial default
+    def _load(self) -> None:  # noqa: B027 - optional hook  # pragma: no cover
         pass
 
-    def _unload(self) -> None:  # pragma: no cover - trivial default
+    def _unload(self) -> None:  # noqa: B027 - optional hook  # pragma: no cover
         pass
 
     # -- separation -----------------------------------------------------------------------

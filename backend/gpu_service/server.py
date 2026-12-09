@@ -18,10 +18,9 @@ import threading
 from typing import Any
 
 import numpy as np
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
-
 from app.separators.remote import NPZ_MEDIA_TYPE, pack_npz, unpack_npz
 from app.separators.sam_backends import SamBackend, TorchSamBackend
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 
 MAX_BODY_BYTES = 64 * 1024 * 1024   # ~5.8 min of mono 48 kHz float32
 MAX_WINDOW_SECONDS = 120.0          # the client sends 10-30 s windows; refuse anything silly

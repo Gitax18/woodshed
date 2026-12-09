@@ -9,7 +9,6 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-
 from app.config import REPO_ROOT
 from app.separators import OTHER
 from app.separators.msst import MsstSeparator

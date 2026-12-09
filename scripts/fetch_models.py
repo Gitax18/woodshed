@@ -18,7 +18,7 @@ import json
 import shutil
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
@@ -87,12 +87,13 @@ def fetch_sam(model_id: str) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config")
+    ap.add_argument("--profile", help="config profile, e.g. colab (default: $GI_PROFILE)")
     ap.add_argument("--only", help="comma-separated model names")
     ap.add_argument("--force", action="store_true", help="re-download even if present")
     ap.add_argument("--sam", action="store_true", help="also pre-download the SAM Audio checkpoint")
     args = ap.parse_args()
 
-    cfg = load_config(args.config)
+    cfg = load_config(args.config, profile=args.profile)
     manifest_path = cfg.path("models/manifest.json")
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
     only = set(args.only.split(",")) if args.only else None
@@ -128,7 +129,7 @@ def main() -> int:
                 continue
             manifest[key] = {"url": url, "sha256": digest, "bytes": dest.stat().st_size,
                              "recorded": manifest.get(key, {}).get("recorded")
-                             or datetime.now(timezone.utc).isoformat(timespec="seconds")}
+                             or datetime.now(UTC).isoformat(timespec="seconds")}
             print(f"  sha256 {digest}  ({dest.stat().st_size / 1e6:.1f} MB)")
 
     manifest_path.parent.mkdir(parents=True, exist_ok=True)

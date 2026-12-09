@@ -3,6 +3,11 @@
 > **Approved plan (2026-12-08), kept as written.** Progress against it is in [STATUS.md](STATUS.md).
 > Places where the code deliberately differs from this plan, and why, are in [DECISIONS.md](DECISIONS.md).
 > If the two disagree, DECISIONS.md wins.
+>
+> **Main change since approval (D15–D19):** the models run on **Google Colab's free tier** (a T4) in a
+> notebook (`notebooks/colab.ipynb`), as batch jobs whose results the web app imports. Colab's free tier
+> doesn't allow serving the plan's SAM HTTP endpoint, so the Modal/remote GPU service below is now the
+> optional paid path. M0's SAM measurements are taken on the T4 instead of an L4.
 
 ## Context
 You want clean guitar and ukulele stems, plus a "rest of the mix" backing track, to practise with. You upload a song, pick targets and wait for a background job. Then you play the stems with solo/mute, an A–B loop and slow-down, and download them. The project is new: there is no existing code to reuse. It is built on open models (Mel-Band RoFormer, Demucs htdemucs_6s, Meta SAM Audio) behind one swappable interface. The dev machine is an M5 MacBook Air with 16 GB and no CUDA. A GPU is rented only when SAM Audio needs it.

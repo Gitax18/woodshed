@@ -5,6 +5,7 @@
     uv run python spike/run_models.py --runs sam --sam-backend mlx song.flac  # SAM via MLX on the Mac
     uv run python spike/run_models.py --runs sam --sam-backend torch ...      # SAM on a CUDA box
     uv run python spike/run_models.py --fake song.wav                         # plumbing check, no weights
+    python spike/run_models.py --profile colab songs/*                        # on Colab (notebooks/colab.ipynb)
     uv run python spike/run_models.py --list
 
 Output: spike/out/<song>/<run>/<stem>.wav (32-bit float, so nothing clips), <run>/result.json,
@@ -18,9 +19,10 @@ import json
 import re
 import sys
 import traceback
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import numpy as np
 
@@ -199,6 +201,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("songs", nargs="*", type=Path)
     ap.add_argument("--config")
+    ap.add_argument("--profile", help="config profile, e.g. colab (default: $GI_PROFILE)")
     ap.add_argument("--out", type=Path, default=ROOT / "spike" / "out")
     ap.add_argument("--runs", default="all", help="all | local | sam | comma-separated run names")
     ap.add_argument("--fake", action="store_true", help="weight-free stand-in models (plumbing check)")
@@ -213,7 +216,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--list", action="store_true", help="list runs and exit")
     args = ap.parse_args(argv)
 
-    cfg = load_config(args.config)
+    cfg = load_config(args.config, profile=args.profile)
     runs = build_runs(cfg.model(SAM), [float(c) for c in args.sam_chunks.split(",") if c], args.rerank)
     if args.list:
         for r in runs:

@@ -4,6 +4,11 @@ SAM Audio needs a CUDA GPU. The official code calls `.cuda()`, and installing it
 fails on xformers. This service runs SAM on a rented GPU. Your Mac sends it mono 48 kHz windows over
 HTTPS (`SAM_BACKEND=remote`). The wire format is described in `backend/app/separators/remote.py`.
 
+**Optional since DECISIONS D15:** the default way to run SAM is Google Colab's free tier, inside
+`notebooks/colab.ipynb`. Don't host this service on Colab's free tier: its rules restrict remote proxies
+and web UIs, and the runtime can be terminated. Use this service only on a paid GPU (Modal, RunPod, …)
+when SAM must be called from the web app directly.
+
 Before anything else, request access to `facebook/sam-audio-base` on Hugging Face and create a
 read token.
 
@@ -24,7 +29,7 @@ make spike RUNS=sam
 ```bash
 git clone <this repo> && cd guitar-isolator
 uv sync --extra dev
-uv pip install "sam_audio @ git+https://github.com/facebookresearch/sam-audio@bb4c6999d2677c7402360e426afc01ddfad6dce0"
+uv pip install -r requirements/sam-cuda.txt
 hf auth login                                  # account with SAM Audio access
 export GPU_SERVICE_TOKEN=$(openssl rand -hex 24)
 make gpu-serve                                 # listens on :8001

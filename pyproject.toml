@@ -17,12 +17,18 @@ dependencies = [
   "python-multipart>=0.0.9",
 ]
 
+[project.scripts]
+gi = "app.cli:main"          # gi separate ... / gi doctor
+
 [project.optional-dependencies]
 # Local separation models (Mel-Band RoFormer guitar/vocals, htdemucs_6s) via ZFTurbo's MSST package.
 # msst 0.1.0 pins torch<2.12; PyPI torch wheels include MPS on Apple Silicon.
 models = [
   "msst[mel-band-roformer,htdemucs]==0.1.0",
   "torch>=2.6,<2.12",
+  # torchaudio (pulled in by demucs) must match torch's version: torchaudio 2.11.1 fails to load with
+  # torch 2.11.0 ("undefined symbol" in libtorchaudio.so), and there is no torch 2.11.1.
+  "torchaudio>=2.6,<2.11.1",
 ]
 # Optional: SAM Audio on Apple Silicon through the MLX port (experimental, macOS only).
 mlx = ["mlx-audio; sys_platform == 'darwin'"]
@@ -42,3 +48,7 @@ markers = ["slow: needs torch/msst installed; builds randomly initialised models
 [tool.ruff]
 line-length = 110
 target-version = "py311"
+
+[tool.ruff.lint]
+# Pinned so a new ruff release doesn't change what `make lint` checks.
+select = ["E4", "E7", "E9", "F", "I", "UP", "B"]   # ruff's classic defaults + isort, pyupgrade, bugbear

@@ -1,6 +1,5 @@
 import numpy as np
 import pytest
-
 from app.pipeline import PipelineOptions, run_pipeline
 from app.separators import OTHER, Registry, SamUnavailable, model_targets
 from app.separators.ensemble import EnsembleSeparator
@@ -30,9 +29,9 @@ def test_ensemble_is_weighted_average(mix):
     b = FakeSeparator("b", bands={"guitar": (80, 5000)})
     ens = EnsembleSeparator("hq", members=[a, b], weights=[3, 1], target="guitar")
     out = ens.separate(mix, {"guitar"})
+    assert not a.loaded and not b.loaded  # sequential mode unloads members after use
     expected = 0.75 * a.separate(mix)["guitar"] + 0.25 * b.separate(mix)["guitar"]
     np.testing.assert_allclose(out["guitar"], expected, atol=ATOL)
-    assert not a.loaded and not b.loaded  # sequential mode unloads members after use
 
 
 @pytest.mark.parametrize("mode", ["mask", "raw"])

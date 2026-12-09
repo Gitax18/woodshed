@@ -1,0 +1,5 @@
+# SAM Audio's official PyTorch code, for a CUDA machine (Colab, a rented GPU box, the Modal image).
+# Pinned to the commit this repo was written against (see docs/DECISIONS.md). Keep it in step with
+# SAM_AUDIO_COMMIT in backend/gpu_service/modal_app.py (a test checks this).
+# Install:  pip install -r requirements/sam-cuda.txt
+sam_audio @ git+https://github.com/facebookresearch/sam-audio@bb4c6999d2677c7402360e426afc01ddfad6dce0

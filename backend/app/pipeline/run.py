@@ -10,9 +10,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, fields
 from time import perf_counter
-from typing import Any, Callable
+from typing import Any
 
 import numpy as np
 
@@ -43,7 +44,7 @@ class PipelineOptions:
     unload_between_stages: bool = True
 
     @classmethod
-    def from_config(cls, cfg: AppConfig, **choices: Any) -> "PipelineOptions":
+    def from_config(cls, cfg: AppConfig, **choices: Any) -> PipelineOptions:
         names = {f.name for f in fields(cls)}
         defaults = {k: v for k, v in cfg.pipeline.items() if k in names}
         return cls(**{**defaults, **{k: v for k, v in choices.items() if v is not None}})

@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import sys
 
 from app.config import REPO_ROOT
 
@@ -11,6 +12,7 @@ from .conftest import ffmpeg_tone
 def load_spike():
     spec = importlib.util.spec_from_file_location("run_models", REPO_ROOT / "spike" / "run_models.py")
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # dataclasses look the module up while the class is built
     spec.loader.exec_module(module)
     return module
 

@@ -1,6 +1,5 @@
 import numpy as np
 import pytest
-
 from app.audio.io import decode, write_wav
 from app.audio.probe import AudioValidationError, validate
 

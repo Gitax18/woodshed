@@ -35,25 +35,86 @@ def _first_item(x: Any) -> Any:
     return x[0]
 
 
-class TorchSamBackend:
-    """Official PyTorch implementation. Needs a CUDA GPU (examples call .cuda(); macOS install fails on xformers)."""
+DTYPES = ("float32", "bfloat16", "float16", "auto")
+MB = 1024 * 1024
 
-    def __init__(self, model_id: str = "facebook/sam-audio-base", device: str = "cuda"):
+
+def resolve_dtype(requested: str, capability: tuple[int, int] | None) -> str:
+    """Pick the torch dtype name. `auto`: bfloat16 on GPUs with native bf16 (compute capability >= 8.0,
+    Ampere and newer), else float32. A T4 (7.5) has no native bf16; asking for bfloat16 explicitly
+    still works there through emulation (slower), which is what the Colab profile does to fit 15 GB."""
+    requested = (requested or "float32").lower()
+    if requested not in DTYPES:
+        raise ValueError(f"SAM dtype must be one of {DTYPES}, got {requested!r}")
+    if requested != "auto":
+        return requested
+    return "bfloat16" if capability is not None and capability >= (8, 0) else "float32"
+
+
+def drop_modules(model: Any, names: list[str] | tuple[str, ...]) -> tuple[list[str], list[str]]:
+    """Set the named top-level attributes of `model` to None (to free their memory).
+    Returns (dropped, missing). Missing names are reported, not fatal: module names are unverified."""
+    dropped, missing = [], []
+    for name in names:
+        if getattr(model, name, None) is None:
+            missing.append(name)
+            continue
+        setattr(model, name, None)
+        dropped.append(name)
+    return dropped, missing
+
+
+def _none_sentinels(kwargs: dict[str, Any]) -> dict[str, Any]:
+    # TOML has no null: the string "none" stands for None.
+    return {k: (None if isinstance(v, str) and v.lower() == "none" else v) for k, v in kwargs.items()}
+
+
+class TorchSamBackend:
+    """Official PyTorch implementation. Needs a CUDA GPU (examples call .cuda(); macOS install fails on xformers).
+
+    Memory controls (community reports, facebookresearch/sam-audio issue #24): bf16 roughly halves VRAM;
+    the span predictor is a large model that only `predict_spans=True` uses; windows of 10-30 s.
+    """
+
+    def __init__(self, model_id: str = "facebook/sam-audio-base", device: str = "cuda", *,
+                 dtype: str = "float32", drop: list[str] | tuple[str, ...] = (),
+                 load_kwargs: dict[str, Any] | None = None):
         self.model_id = model_id
         self.device = device
+        self.requested_dtype = dtype
+        self.dtype = dtype
+        self.drop = list(drop)
+        self.load_kwargs = _none_sentinels(dict(load_kwargs or {}))
         self.sample_rate = SAM_SAMPLE_RATE
+        self.modules_mb: dict[str, float] = {}
+        self.dropped: list[str] = []
+        self.missing: list[str] = []
         self._model: Any = None
         self._processor: Any = None
+        self._torch_dtype: Any = None
 
     def info(self) -> dict[str, Any]:
-        return {"backend": "torch", "model_id": self.model_id, "device": self.device}
+        return {"backend": "torch", "model_id": self.model_id, "device": self.device, "dtype": self.dtype,
+                "dropped_modules": self.dropped, "missing_modules": self.missing, "modules_mb": self.modules_mb}
 
     def load(self) -> None:
         if self._model is not None:
             return
+        import torch
         from sam_audio import SAMAudio, SAMAudioProcessor
 
-        self._model = SAMAudio.from_pretrained(self.model_id).eval().to(self.device)
+        capability = torch.cuda.get_device_capability() if self.device.startswith("cuda") and \
+            torch.cuda.is_available() else None
+        self.dtype = resolve_dtype(self.requested_dtype, capability)
+        self._torch_dtype = getattr(torch, self.dtype)
+        model = SAMAudio.from_pretrained(self.model_id, **self.load_kwargs)
+        self.modules_mb = {name: round(sum(p.numel() * p.element_size() for p in child.parameters()) / MB, 1)
+                           for name, child in model.named_children()}
+        self.dropped, self.missing = drop_modules(model, self.drop)
+        if self.missing:
+            print(f"[sam] drop_modules: no submodule named {self.missing}; top-level submodules are "
+                  f"{sorted(self.modules_mb)}", flush=True)
+        self._model = model.eval().to(self.device, dtype=self._torch_dtype)
         self._processor = SAMAudioProcessor.from_pretrained(self.model_id)
         self.sample_rate = int(self._processor.audio_sampling_rate)
 
@@ -67,7 +128,9 @@ class TorchSamBackend:
         self.load()
         wav = torch.from_numpy(np.ascontiguousarray(mono, dtype=np.float32))[None]  # (1, N) mono
         batch = self._processor(audios=[wav], descriptions=[description]).to(self.device)
-        with torch.inference_mode():
+        device_type = self.device.split(":")[0]
+        with torch.inference_mode(), torch.autocast(device_type=device_type, dtype=self._torch_dtype,
+                                                    enabled=self.dtype != "float32"):
             result = self._model.separate(batch, predict_spans=predict_spans,
                                           reranking_candidates=reranking_candidates)
         target = _first_item(result.target).float().cpu().numpy().reshape(-1)

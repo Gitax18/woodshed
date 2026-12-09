@@ -1,6 +1,5 @@
 import numpy as np
 import pytest
-
 from app.audio.chunking import chunk_spans, overlap_add
 from app.audio.dsp import band_extract, fit_length, istft, resample, soft_mask_extract, stft
 
@@ -9,7 +8,7 @@ from app.audio.dsp import band_extract, fit_length, istft, resample, soft_mask_e
 def test_chunk_spans_cover_signal(n):
     spans = chunk_spans(n, chunk=1000, overlap=200)
     assert spans[0][0] == 0 and spans[-1][1] == n
-    for (s0, e0), (s1, _) in zip(spans, spans[1:]):
+    for (_, e0), (s1, _) in zip(spans, spans[1:], strict=False):
         assert s1 <= e0, "gap between windows"
     assert all(e - s == min(1000, n) for s, e in spans)
 
