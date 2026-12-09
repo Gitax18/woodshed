@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+# model weights and job data are never committed
+models/
+data/
+spike/out/
+spike/songs/
+eval/out/
+eval/testset/*/
+!eval/testset/README.md
+.env
+node_modules/
+frontend/dist/
