@@ -24,6 +24,8 @@ GUITAR, UKULELE, ELECTRIC, ACOUSTIC, REST, VOCALS = (
     "guitar", "ukulele", "electric_guitar", "acoustic_guitar", "rest", "vocals")
 COMPLEMENT = {ELECTRIC: ACOUSTIC, ACOUSTIC: ELECTRIC}
 UKULELE_SOURCES = ("guitar_family", "other")
+HQ_OFF_REASON = ("HQ mode is off: [pipeline] hq_model is empty in config.toml, because the evaluation found "
+                 "it doesn't beat the single guitar model (docs/DECISIONS.md)")
 
 ProgressCallback = Callable[[float, str], None]  # (overall fraction 0..1, current stage name)
 
@@ -52,6 +54,8 @@ class PipelineOptions:
     def validate(self) -> None:
         if not (self.guitar or self.ukulele):
             raise ValueError("choose at least one target: guitar or ukulele")
+        if self.hq and not self.hq_model:
+            raise ValueError(HQ_OFF_REASON)
         if self.split and not self.guitar:
             raise ValueError("the acoustic/electric split needs the guitar target")
         if self.ukulele_source not in UKULELE_SOURCES:

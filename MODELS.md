@@ -65,3 +65,18 @@ Long inputs are processed in overlapping windows (`chunk_s`, `overlap_s`) and cr
 | MLX SAM on 16 GB M5: works? RTF, peak memory | TODO |
 | Mask vs raw SAM output: which sounds better? | TODO |
 | Reranking (candidates > 1) or span prediction: helps ukulele? | TODO |
+
+## M3 results (fill in from `eval/out/*/report.md`)
+
+Median SDR in dB over the songs of each set (higher is better); leakage in dB relative to the mix on songs
+without the target (lower is better). Record the set, the song count and the device of each run.
+
+| Question | MoisesDB set | Your set |
+|---|---|---|
+| Guitar SDR: RoFormer / Demucs / pre-clean + RoFormer | TODO | TODO |
+| HQ: best w, leave-one-out SDR, gain over the better single model, verdict (keep/drop) | TODO | TODO |
+| Split: electric / acoustic SDR when prompting "electric" vs "acoustic"; `split_oracle` (SAM on the true guitar) | TODO | TODO |
+| Ukulele SDR: `ukulele_source` guitar_family vs other | n/a (no ukulele reference) | TODO |
+| Ukulele leakage on songs without ukulele; guitar leakage on ukulele-only songs | TODO | TODO |
+| SAM `output_mode` mask vs raw (`--sam-override output_mode=raw`): SDR, and how they sound | TODO | TODO |
+| RTF and peak memory per system (Mac MPS / Colab T4) | TODO | TODO |

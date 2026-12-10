@@ -96,7 +96,7 @@ bands = { ukulele = [250.0, 2000.0], electric_guitar = [1000.0, 6000.0], acousti
 # ---------------------------------------------------------------------------------------------
 [pipeline]
 guitar_model = "roformer_guitar_becruily"
-hq_model = "hq_guitar"
+hq_model = "hq_guitar"           # "" turns HQ mode off (what an M3 "drop HQ" verdict sets)
 preclean_model = "vocals_kj"
 sam_model = "sam_base"
 ukulele_source = "guitar_family"   # "guitar_family": SAM looks for ukulele inside the guitar stem
@@ -105,4 +105,11 @@ split_prompt = "electric_guitar"   # SAM extracts this; the remainder of the gui
 unload_between_stages = true
 
 [jobs]
-ttl_hours = 24
+ttl_hours = 24               # finished jobs (and their files) are deleted this long after they end
+sweep_interval_s = 600       # how often the worker looks for expired jobs
+progress_interval_s = 0.5    # the worker writes progress at most this often
+max_import_mb = 2048         # largest Colab result zip accepted by POST /api/jobs/import
+
+[server]
+host = "127.0.0.1"           # local app: not reachable from other machines unless you change this
+port = 8000

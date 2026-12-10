@@ -6,7 +6,9 @@
 
 1. Read `docs/STATUS.md`. It says which milestone is current, what's done, and what's unverified.
 2. On a machine where the tests haven't run yet (see the "Verification state" table in STATUS.md; e.g. the
-   Mac), run `make setup && make test` first. Fix failures before building anything new, then update the table.
+   Mac), run `make setup frontend-setup && make check` first, and `make e2e` once Playwright's Chromium is
+   installed (`cd frontend && npx playwright install chromium`). Fix failures before building anything new,
+   then update the table.
 3. Pick the next unchecked item in STATUS.md. For a new milestone (M1–M4), use plan mode: base the plan on the
    matching section of `docs/PLAN.md` and on `docs/DECISIONS.md`, and get approval before writing code.
 4. When you finish, tick the item in STATUS.md (and add to DECISIONS.md / MODELS.md if relevant).

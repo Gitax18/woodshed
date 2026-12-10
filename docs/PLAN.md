@@ -88,7 +88,7 @@ guitar-isolator/
 ├─ MODELS.md                     # every checkpoint: source URL, files, hash, license, load code, verified date
 ├─ backend/
 │  ├─ app/
-│  │  ├─ main.py  settings.py  db.py  models.py        # FastAPI app, pydantic-settings, SQLModel Job
+│  │  ├─ main.py  settings.py  db.py  models.py        # FastAPI app, pydantic-settings, SQLModel Job (as built: D22)
 │  │  ├─ api/ jobs.py  stems.py  events.py              # REST + SSE
 │  │  ├─ worker.py                                      # claim loop, progress writer, sweeper
 │  │  ├─ audio/ probe.py  decode.py  encode.py  peaks.py  chunking.py
@@ -98,9 +98,10 @@ guitar-isolator/
 │  └─ tests/                                            # pytest; FakeSeparator so CI needs no weights
 ├─ frontend/  (Vite + React + TS)
 │  └─ src/ api.ts  pages/UploadPage.tsx  pages/JobPage.tsx
-│          components/StemTrack.tsx Transport.tsx  audio/engine.ts
+│          components/StemTrack.tsx Transport.tsx  audio/engine.ts   (as built: + Player, Waveform, hooks/useJob; D28)
 ├─ spike/run_models.py           # M0
 ├─ eval/ run_eval.py metrics.py datasets.py report.py  testset/README.md (how to record your set)
+│        (as built: code in backend/app/evaluation, `python -m app.evaluation`; eval/ holds data only: D34)
 ├─ models/  data/                # gitignored: weights cache, job files
 └─ Dockerfile                    # M4
 ```
@@ -112,8 +113,8 @@ guitar-isolator/
 | GET | `/api/jobs/{id}` | status, stage, progress, error, stems[] |
 | GET | `/api/jobs/{id}/events` | SSE `progress` / `done` / `error` events |
 | GET | `/api/jobs/{id}/stems/{stem}.{wav\|mp3}` | file download (Range supported, for the player) |
-| GET | `/api/jobs/{id}/stems/{stem}/peaks.json` | precomputed waveform peaks for wavesurfer |
-| GET | `/api/jobs/{id}/download.zip?format=wav\|mp3` | streamed zip |
+| GET | `/api/jobs/{id}/stems/{stem}/peaks.json` | precomputed waveform peaks for wavesurfer (as built: `…/stems/{stem}.peaks.json`) |
+| GET | `/api/jobs/{id}/download.zip?format=wav\|mp3` | zip (as built: cached, D24) |
 | DELETE | `/api/jobs/{id}` | delete the job now |
 | GET | `/api/models` | registry info, plus which targets are available (e.g. ukulele is hidden if no SAM backend is configured) |
 
@@ -122,7 +123,7 @@ Stored per stem: WAV PCM-24 (the master) + MP3 at 192 kbps (browser playback and
 ### Frontend
 - **Upload page:** file picker/drop zone, target checkboxes (Guitar, Ukulele, Split acoustic/electric), HQ toggle, Vocal pre-clean toggle. Navigates to `/jobs/:id`.
 - **Job page:** progress bar from SSE (stage name + %). When the job is done: one row per stem (wavesurfer waveform from `peaks.json`, solo/mute, volume, download), a shared transport (play/pause, A–B loop by dragging a region, speed 50–100 %), and Download all (WAV/MP3).
-- **Playback engine (`audio/engine.ts`):** wavesurfer only *renders* the waveforms and cursor. Playback uses one HTMLAudioElement per stem with `preservesPitch = true`, routed through `MediaElementAudioSourceNode → GainNode`. A master clock corrects drift (seek a stem if it drifts more than about 30 ms). This gives slow-down without pitch change and with no extra library. If the drift turns out audible, fall back to decoding into AudioBuffers and using a SoundTouch AudioWorklet.
+- **Playback engine (`audio/engine.ts`):** wavesurfer only *renders* the waveforms and cursor. Playback uses one HTMLAudioElement per stem with `preservesPitch = true`, routed through `MediaElementAudioSourceNode → GainNode`. A master clock corrects drift (seek a stem if it drifts more than about 30 ms; as built: rate nudge for 15–60 ms, seek above, D29). This gives slow-down without pitch change and with no extra library. If the drift turns out audible, fall back to decoding into AudioBuffers and using a SoundTouch AudioWorklet.
 
 ---
 
@@ -190,6 +191,12 @@ Reasons for these choices: a dedicated guitar RoFormer should beat Demucs's guit
   - (a) MoisesDB subset, about 10 songs with guitar. Its raw tracks label acoustic vs electric guitar, which lets us score the split. It is unlikely to contain ukulele (A).
   - (b) Your set: `testset/<song>/{guitar|ukulele}.wav + backing.wav`. The script makes the mixes at a fixed level and also scores the backing as the "rest" target.
 - HQ mode: grid-search the RoFormer/Demucs weights on (a). Set per-target defaults in `config.toml` from the results.
+- *As built (D34–D39):* `python -m app.evaluation prepare|run|report`. The datasets are first prepared into
+  small canonical eval sets (excerpts optional), so they can be uploaded to Colab. The systems are the
+  real pipeline with presets, plus a `mix` baseline and a `split_oracle` diagnostic. Songs without a
+  target get a leakage score. HQ weights come from a grid built from one run of each model, with a
+  leave-one-song-out verdict (keep HQ only if it gains ≥ 0.2 dB; dropping it means `hq_model = ""`).
+  Output is resumable JSONL, merged across machines into `report.md` + `results.csv`.
 
 **M4 — Deployment with a GPU worker** (about 2–3 days)
 - `gpu_service/modal_app.py`: SAM Audio base, HF token kept as a Modal secret, `POST /separate` (FLAC chunk + prompt → target/residual FLAC), shared-secret auth header, scales to zero.

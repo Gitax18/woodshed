@@ -35,3 +35,35 @@ def ffmpeg_tone(path: Path, seconds: float, codec_args: list[str], channels: int
            f"sine=frequency=440:sample_rate=48000:duration={seconds}", "-ac", str(channels), *codec_args, str(path)]
     subprocess.run(cmd, check=True)
     return path
+
+
+# --- M1: web app fixtures ------------------------------------------------------------------------
+
+@pytest.fixture(scope="session")
+def song_mp3(tmp_path_factory) -> Path:
+    """A 3 s stereo MP3 (shared, read-only)."""
+    return ffmpeg_tone(tmp_path_factory.mktemp("songs") / "test song.mp3", 3.0, ["-c:a", "libmp3lame", "-b:a", "128k"])
+
+
+@pytest.fixture
+def settings(tmp_path, cfg):
+    from app.settings import Settings
+
+    return Settings.from_config(cfg, data_dir=tmp_path / "data", fake=True, progress_interval_s=0.0,
+                                poll_s=0.02, ping_s=0.2, worker_idle_s=0.05)
+
+
+@pytest.fixture
+def client(settings, cfg):
+    from app.api import create_app
+    from fastapi.testclient import TestClient
+
+    with TestClient(create_app(settings, cfg)) as c:
+        yield c
+
+
+@pytest.fixture
+def worker(settings, cfg):
+    from app.worker import Worker
+
+    return Worker(settings, cfg, env={"test": True})

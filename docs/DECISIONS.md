@@ -68,7 +68,7 @@ torch code. Songs go in by upload or a Drive folder, stems come out as zips and 
   Mac's worker calls is exactly that. The notebook therefore starts no server, tunnel or web UI, and a
   test fails if the notebook source mentions ngrok, cloudflared, localtunnel or gradio.
 - *Consequence:* on the free tier, the web app can't call SAM live. Stems separated on Colab reach the
-  Mac app through an import of the result folder (`job.json`, D18), planned for M1. The remote GPU
+  Mac app through an import of the result folder (`job.json`, D18; `POST /api/jobs/import` since M1). The remote GPU
   service (D2, `backend/gpu_service`, Modal) stays in the code as the optional paid path.
 - *Cost:* $0. *Price:* no guaranteed GPU, sessions that end, a manual round trip, and a 15 GB T4 (D17).
 
@@ -106,6 +106,160 @@ on Drive across sessions; the multi-GB SAM checkpoint is cached on Drive only if
 Found by the slow htdemucs test.
 
 **D21. The ruff rule set is pinned** (`E4, E7, E9, F, I, UP, B`): ruff 0.17 widened its defaults.
+
+**D22. M1 storage: stdlib `sqlite3` and a `Settings` dataclass, not SQLModel or pydantic-settings**
+(PLAN.md named both). There is one table, and the queue needs raw SQL anyway (atomic
+`UPDATE … WHERE id = (SELECT …) AND status = 'queued' RETURNING *`). The schema is versioned with
+`PRAGMA user_version` (app/db.py). WAL mode and `busy_timeout = 5000` let the API and the worker
+process share the file. Each request opens its own connection. FastAPI's pydantic is still there
+for request parsing. Net result: two fewer dependencies.
+
+**D23. One job runner for the CLI, the worker and Colab.** `app/jobs/runner.process()` holds what
+`cli.separate_one` used to do. All three paths therefore write the same flat folder (`job.json`,
+`<stem>.wav|.mp3|.peaks.json`). `RESULT_FORMAT` and `RESULT_VERSION` now live in the runner (the CLI
+re-exports them). Stem entries gained an optional `peaks` file name. The format stays v1: the
+field is additive, and the importer generates missing peaks/MP3s. The importer accepts versions
+1..RESULT_VERSION and refuses newer ones with "update the app".
+
+**D24. Zip downloads are built once and cached in the job folder,** instead of streamed:
+`download-<fmt>.zip` holds `job.json` plus the stems and peaks under `<song>/`. Audio is stored,
+JSON deflated. It is written to a unique `.part` name and then renamed, so concurrent first
+downloads are safe. Range requests then work for zips too, and the TTL sweep deletes them along
+with the job. The WAV zip is itself a valid import.
+
+**D25. Upload size cap: Content-Length first, then counting.** An ASGI middleware returns 413
+before parsing when `Content-Length` exceeds the limit (plus 1 MB of form overhead). The handler
+counts bytes again while copying the part to disk, which covers chunked bodies. Starlette spools
+the multipart body before the handler runs, so a true early abort would need a custom parser. That
+isn't worth it for a local app; M4 puts a proxy limit in front.
+
+**D26. Cancelling is cooperative.** `POST /cancel` cancels a queued job at once, and only flags a
+running one. The worker's progress callback reads the flag (it is returned by the same `UPDATE`
+that writes progress) and raises `JobCancelled`. Partial outputs are deleted and the upload kept.
+So a cancel lands at the next progress tick, never inside a model call. Long msst calls report
+only at their start and end (see STATUS follow-ups). SIGINT/SIGTERM on the worker works the
+same way, but puts the job back in the queue without counting the attempt.
+
+**D27. SAM availability comes from config, plus a `/health` probe for `remote`.** `GET /api/models`
+does not load anything:
+- `none`: unavailable.
+- `torch` / `mlx`: available if the package is installed (plus an Apple Silicon check for mlx).
+- `remote`: `GET <remote_url>/health` with a 2 s timeout, cached for 60 s.
+
+When SAM is unavailable, the reason points to the Colab import. `POST /api/jobs` with ukulele or
+split then returns 422 `sam_unavailable`, rather than failing later in the worker.
+
+**D28. Small frontend stack.** Vite + React + TypeScript (as created by `create-vite`, i.e. TypeScript 7)
+with four runtime dependencies: react, react-dom, react-router and wavesurfer.js. There is no UI kit,
+CSS framework or data-fetching library: one `app.css` with CSS variables (light/dark from
+`prefers-color-scheme`), and `api.ts` with typed `fetch` wrappers. Uploads use `XMLHttpRequest`
+because `fetch` has no upload progress. Checks are `tsc` + Vitest (no ESLint), plus one Playwright
+end-to-end test.
+
+**D29. Player engine as PLAN.md describes it, with gentler drift correction.**
+- Each stem has an `HTMLAudioElement` playing the 192 kbps CBR MP3. CBR seeks accurately, and the
+  files are about 7× smaller than the WAVs.
+- `preservesPitch` (plus the webkit/moz prefixes) keeps the pitch at slower speeds.
+- The signal path is `MediaElementSource → GainNode`. The `AudioContext` is created on the first Play
+  click, and gain changes ramp over about 15 ms, so there are no clicks.
+- The first stem is the master clock. Every 100 ms the others are compared with it:
+  - 15–60 ms of drift: the stem's `playbackRate` is nudged by up to ±3 %.
+  - Over 60 ms: a hard seek.
+  - For 400 ms after any seek or play, nothing is measured or corrected (elements report stale times
+    then).
+
+  PLAN.md said "seek if > 30 ms". Repeated small seeks click, so I nudge instead. In headless
+  Chromium the drift stayed under 1 ms. Real ears on a Mac are the open check.
+
+**D30. wavesurfer only draws.** Each row's WaveSurfer gets `peaks` + `duration` from
+`<stem>.peaks.json` and `media` = the engine's own element (with the absolute URL, so wavesurfer 8
+doesn't reload it). The cursor therefore follows real playback, nothing is decoded in the browser,
+and a click seeks the whole engine via the `interaction` event. The waveforms are scaled by one
+shared factor, so relative levels between stems stay visible.
+
+**D31. The A–B loop lives on an overview waveform.** Its peaks are the element-wise max of all stems.
+You drag across it to create the loop (Regions plugin), then move or resize it. The engine wraps from
+B to A, checked every animation frame plus every 100 ms tick.
+
+**D32. SPA fallback in FastAPI.** When `frontend/dist/index.html` exists, any GET outside `/api/` that
+isn't a file returns `index.html`, so `/jobs/<id>` survives a reload.
+- Paths are resolved and must stay inside `dist`.
+- `assets/*` (content-hashed) are cached for a year; everything else is `no-cache`.
+
+This replaces the `StaticFiles(html=True)` mount from M1, which returned 404 for client routes.
+
+**D33. `make dev` = API + worker + Vite.**
+- Vite runs on 127.0.0.1:5173 and proxies `/api` (SSE included) to the API on 8000.
+- Vite starts only once `frontend/node_modules` exists.
+- On stop, `dev.py` signals the API and worker directly. Vite (npm → sh → vite) runs in its own
+  process group, which gets SIGTERM, so it can't be orphaned.
+- Playwright's web server uses `gracefulShutdown: SIGTERM`, so `dev.py` can stop its children.
+
+**D34. Evaluation code is `app.evaluation`, run as `python -m app.evaluation`.** PLAN.md had
+`eval/run_eval.py` with a `datasets.py` next to it. The plan changed for two reasons:
+- A top-level `datasets.py` would shadow Hugging Face's `datasets` package, which Colab has installed.
+- Script-style imports are awkward to test.
+
+`eval/` now holds only data: `testset/README.md` (committed), plus `testset/<song>/`, `sets/` and `out/`
+(all git-ignored). The package uses numpy and what `app` already uses, nothing more (no museval, no
+pandas).
+
+**D35. Two steps: `prepare` a canonical eval set, then `run` it.**
+- A set is `<song>/mix.flac` + `<target>.flac` (24-bit) + `track.json`, which records each target's
+  reference as `present`, `absent` (known silent, so only leakage is scored) or `unknown` (not scored).
+  `rest` is never stored: it is computed as mix − guitar − ukulele, the pipeline's own definition.
+- **MoisesDB:**
+  - Guitar track types "clean/distorted electric guitar" → electric, "acoustic guitar" → acoustic.
+  - "lap steel guitar or slide guitar" makes the split `unknown` for that song.
+  - Ukulele only exists inside "other plucked" (banjo, mandolin, ukulele, harp), so ukulele is `unknown`
+    when that stem is there, and `absent` otherwise.
+  - Matching is case-insensitive and treats `_` as a space. Unrecognised types are logged.
+  - Song selection prefers songs with both electric and acoustic guitar.
+  - The strings come from the moisesdb library's taxonomy (`moisesdb/defaults.py`), **not** from a real
+    `data.json`; check them on the first real `prepare --list`.
+- **Your recordings:** fixed names (`guitar|electric_guitar|acoustic_guitar|ukulele|backing`), plus an
+  optional `levels.toml`. The mix is set to −20 dBFS RMS with a −1 dBFS peak ceiling, and the same gain
+  goes on every reference.
+- `--excerpt N` keeps the N seconds where the quieter of the scored parts is loudest. That way a set for
+  Colab is small (MoisesDB full download → about 10 × 60 s).
+
+**D36. Systems are the real pipeline.**
+- Every system except two is a `PipelineOptions` preset run through `run_pipeline`.
+- The two exceptions are diagnostics:
+  - `mix`: the input as every estimate, the baseline for "Δ mix".
+  - `split_oracle`: SAM's split of the *true* guitar stem.
+- Systems run song by song (the HQ grid needs both estimates in memory).
+- Timing includes model loading, because the worker also loads models per job.
+- A system that lacks the references it needs is recorded as `skipped`. `SamUnavailable` disables that
+  system for the rest of the run, with one message.
+- `--sam-override key=value` re-runs SAM settings and tags the rows, which keeps them apart in reports.
+
+**D37. Metrics.**
+- SDR the MDX way (whole track, no BSSEval projection), so it is comparable with MDX/MVSEP numbers.
+- SI-SDR, and the median of 1 s segment SDRs (segments whose reference is below −60 dBFS are skipped).
+- Leakage (estimate level relative to the mix) where the reference is absent. That is how false ukulele
+  on guitar-only songs, and guitar taken from ukulele-only songs, show up.
+- Across songs the report uses the **median**.
+
+**D38. The HQ verdict comes from a weight grid, with leave-one-song-out scoring.**
+- HQ is linear, so w·RoFormer + (1−w)·Demucs is scored for w = 0…1 in steps of 0.05, plus the config's
+  weight, from one run of each model. w = 0 and w = 1 *are* the single models, so the comparison uses
+  identical audio.
+- HQ is kept only if its leave-one-song-out median beats the better single model by ≥ 0.2 dB
+  (`--hq-margin`), because HQ doubles the run time.
+- The report prints the exact config lines. The decision is applied by hand: the report never rewrites
+  `config.toml`.
+- **Dropping HQ** = `[pipeline] hq_model = ""`. `PipelineOptions.validate` then refuses `hq`, so the
+  API returns 422 `bad_options`, and `GET /api/models` marks HQ unavailable with a reason the upload page
+  shows.
+
+**D39. Results are append-only JSONL, resumable and mergeable.**
+- `results.jsonl` has one line per (song, system, tag), written as soon as the line exists.
+- Re-running skips `ok`/`skipped` lines, and a damaged last line is ignored.
+- If a run stops between a song's RoFormer/Demucs and its HQ grid, those models are re-run without being
+  scored again.
+- `report` merges several output folders (Colab's SAM runs plus the Mac's local runs). When there is a
+  duplicate, the later folder wins, but a later failure never hides an earlier success.
 
 ## Research findings (with sources)
 

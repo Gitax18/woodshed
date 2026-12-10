@@ -9,6 +9,7 @@ data/
 spike/out/
 spike/songs/
 eval/out/
+eval/sets/
 eval/testset/*/
 !eval/testset/README.md
 .env
@@ -17,3 +18,10 @@ frontend/dist/
 # separation output and uploaded songs (app.cli, Colab notebook)
 results/
 songs_in/
+
+# frontend
+frontend/node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+frontend/e2e/.tmp/

@@ -217,6 +217,38 @@ cmd = shlex.join(["python", "spike/run_models.py", "--runs", RUNS, "--out", str(
 print((SPIKE_OUT / "summary.md").read_text())
 """
 
+EVAL_MD = """\
+## M3: evaluate the models against reference stems
+This needs an **eval set**: songs with their true stems. Make it on your Mac with `make eval-prepare`, from
+MoisesDB or from stems you recorded yourself (see `eval/testset/README.md`), then upload the set folder
+(for example `eval-sets/moisesdb10`) into your Drive folder from step 1. Each song's results are saved to
+Drive (`eval-out/`) as soon as they exist, so after a disconnect, run steps 1–5 again and then this cell:
+it continues where it stopped. Send the report it prints (also `report.md` in `eval-out/`) back to Claude.
+"""
+
+EVAL = """\
+#@title 12. Evaluate
+EVAL_SET_ON_DRIVE = "guitar-isolator/eval-sets/moisesdb10"  #@param {type:"string"}
+#@markdown `local` = RoFormer, Demucs, vocal pre-clean and the HQ blend; `sam` = acoustic/electric split and ukulele.
+SYSTEMS = "all"  #@param ["all", "local", "sam", "split,split_acoustic,split_oracle", "ukulele,ukulele_other"]
+#@markdown Optional SAM setting to compare (rows are tagged), e.g. `output_mode=raw` or `chunk_s=20`. Normally empty.
+SAM_OVERRIDE = ""  #@param {type:"string"}
+SAVE_STEMS = False  #@param {type:"boolean"}
+import re, shlex
+if not DRIVE:
+    raise RuntimeError("The evaluation reads its set from Google Drive: set USE_DRIVE in step 1.")
+eval_set = MY_DRIVE / EVAL_SET_ON_DRIVE
+if not (eval_set / ".").is_dir():
+    raise FileNotFoundError(f"{eval_set} not found: upload the folder made by `make eval-prepare` to Drive")
+tag = "-" + re.sub(r"[^A-Za-z0-9._-]+", "-", SAM_OVERRIDE) if SAM_OVERRIDE else ""
+EVAL_OUT = DRIVE / "eval-out" / (eval_set.name + tag)
+cmd = ["python", "-m", "app.evaluation", "run", str(eval_set), "--systems", SYSTEMS, "--out", str(EVAL_OUT)]
+cmd += ["--sam-override", SAM_OVERRIDE] if SAM_OVERRIDE else []
+cmd += ["--save-stems"] if SAVE_STEMS else []
+!{shlex.join(cmd)}
+print((EVAL_OUT / "report.md").read_text())
+"""
+
 TROUBLE = """\
 ## If something goes wrong
 - **CUDA out of memory in SAM.** The code already halves the window down to 5 s. Then, in step 5, add
@@ -225,14 +257,16 @@ TROUBLE = """\
 - **bfloat16 errors on the T4.** Add `os.environ["SAM_DTYPE"] = "float32"` in step 5 (uses about twice the
   memory: pair it with `sam-audio-small`). float16 is reported to break separation.
 - **System RAM runs out while SAM loads** (about 12 GB on the free tier): use `sam-audio-small`.
-- **Session disconnected.** Run steps 1–5 again; weights on Drive are reused and finished songs stay in results/.
+- **Session disconnected.** Run steps 1–5 again; weights on Drive are reused, finished songs stay in results/,
+  and step 12 continues the evaluation where it stopped.
 - **No GPU available.** Free GPUs are not guaranteed: try again later. Guitar-only runs work on the CPU (slowly).
 - **`sam_audio` import fails after install.** Runtime → Restart session, then steps 1, 3, 4 again.
 """
 
 CELLS = [("markdown", INTRO), ("code", SETTINGS), ("code", GPU_CHECK), ("code", GET_CODE), ("code", INSTALL),
          ("code", ENV), ("code", FETCH), ("code", DOCTOR), ("markdown", SONGS_MD), ("code", ADD_SONGS),
-         ("code", SEPARATE), ("code", DOWNLOAD), ("markdown", SPIKE_MD), ("code", SPIKE), ("markdown", TROUBLE)]
+         ("code", SEPARATE), ("code", DOWNLOAD), ("markdown", SPIKE_MD), ("code", SPIKE), ("markdown", EVAL_MD), ("code", EVAL),
+         ("markdown", TROUBLE)]
 
 
 def cell(kind: str, text: str) -> dict:

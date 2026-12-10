@@ -201,6 +201,7 @@ def test_colab_notebook_is_generated_from_script():
     nb = json.loads(gen.build())
     code = "".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
     assert "app.cli\", \"separate\"" in code and "GI_PROFILE" in code
+    assert '"app.evaluation", "run"' in code
     assert not re.search(r"ngrok|cloudflared|localtunnel|gradio", code, re.I)  # free-tier rules (D15)
 
 

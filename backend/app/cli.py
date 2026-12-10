@@ -5,11 +5,12 @@
     python -m app.cli separate --profile colab songs/*          # on Google Colab (notebooks/colab.ipynb)
     python -m app.cli separate --fake song.mp3                  # weight-free stand-ins (plumbing check)
     python -m app.cli doctor [--sam] [--json]                   # GPU, memory, packages, weights, token
+    python -m app.cli serve [--fake] / worker [--fake]          # the web app's API / job worker (make dev)
     gi separate ... / gi doctor                                 # the same, once the package is installed
 
 Output per song, in <out>/<song>/: one 24-bit WAV per stem (optionally an MP3 too) and job.json, the
 result manifest (RESULT_FORMAT, version RESULT_VERSION). The web app will import these folders/zips
-(planned for M1), so stems separated on Colab can be played in the practice player on the Mac.
+(`POST /api/jobs/import`), so stems separated on Colab can be played in the practice player on the Mac.
 """
 
 from __future__ import annotations
@@ -17,30 +18,22 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
-import math
 import os
 import platform
 import re
 import shutil
 import sys
 import traceback
-import zipfile
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import numpy as np
-
-from .audio.io import decode, encode_mp3, write_wav
-from .audio.probe import AudioValidationError, validate
+from .audio.probe import AudioValidationError
 from .config import REPO_ROOT, AppConfig, load_config
-from .pipeline import PipelineOptions, run_pipeline
-from .pipeline.run import GUITAR, REST, UKULELE
+from .jobs.runner import RESULT_FORMAT, RESULT_VERSION, process  # noqa: F401 - re-exported (job.json format)
+from .pipeline import PipelineOptions
 from .profiling import PeakMemory, Timer
 from .separators import Registry, SamUnavailable
 
-RESULT_FORMAT = "guitar-isolator-result"
-RESULT_VERSION = 1
 GB = 1024 ** 3
 
 
@@ -248,50 +241,15 @@ class ProgressPrinter:
 
 def separate_one(song: Path, cfg: AppConfig, reg: Registry, opts: PipelineOptions,
                  args: argparse.Namespace) -> dict[str, Any]:
-    limits = cfg.raw.get("audio", {})
-    probed = validate(song, max_duration_s=math.inf if args.max_seconds else float(limits.get("max_duration_s", 600)),
-                      max_bytes=int(float(limits.get("max_upload_mb", 100)) * 1024 * 1024))
-    sr = cfg.sample_rate
-    mix = decode(song, sr, max_seconds=args.max_seconds)
-    duration = mix.shape[1] / sr
-    print(f"\n== {song.name}: {duration:.1f} s, stems {', '.join(opts.output_stems)}", flush=True)
-    with PeakMemory() as mem, Timer() as timer:
-        result = run_pipeline(mix, opts, reg, progress=ProgressPrinter())
-    stems = result.stems
-    partition_error = float(np.abs(sum(stems[k] for k in (GUITAR, UKULELE, REST) if k in stems) - mix).max())
-
     out_dir = unique_dir(args.out, slug(song.stem), args.overwrite)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    files = []
-    for name, audio in stems.items():
-        wav = write_wav(out_dir / f"{name}.wav", audio, sr, subtype="PCM_24")
-        peak = float(np.abs(audio).max())
-        entry = {"name": name, "wav": wav.name, "peak_abs": round(peak, 4), "clipped": peak > 1.0}
-        if args.mp3:
-            entry["mp3"] = encode_mp3(wav, out_dir / f"{name}.mp3").name
-        files.append(entry)
-
-    manifest = {
-        "format": RESULT_FORMAT, "version": RESULT_VERSION,
-        "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
-        "source": {"file": song.name, "format": probed.format_name, "codec": probed.codec_name,
-                   "duration_s": round(probed.duration_s, 2)},
-        "processed_s": round(duration, 2), "sample_rate": sr, "profile": cfg.profile, "fake": bool(args.fake),
-        "options": opts.to_dict(), "stems": files,
-        "stages": [{"name": s.name, "model": s.model, "seconds": round(result.timings_s.get(s.name, 0.0), 2)}
-                   for s in result.stages],
-        "total_s": round(timer.seconds, 2), "rtf": round(timer.seconds / duration, 3) if duration else None,
-        "memory": mem.report.to_dict(), "partition_error": partition_error,
-        "environment": args.env,
-    }
-    (out_dir / "job.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    print(f"\n== {song.name}: stems {', '.join(opts.output_stems)}", flush=True)
+    manifest = process(song, out_dir, opts, reg, cfg, progress=ProgressPrinter(), mp3=args.mp3,
+                       zip_path=out_dir.with_suffix(".zip") if args.zip else None,
+                       max_seconds=args.max_seconds, env=args.env, fake=bool(args.fake))
     if args.zip:
-        zip_path = out_dir.with_suffix(".zip")
-        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
-            for f in sorted(out_dir.iterdir()):
-                zf.write(f, f"{out_dir.name}/{f.name}")
-        manifest["zip"] = str(zip_path)
-    print(f"    done in {timer.seconds:.1f} s (RTF {manifest['rtf']}) -> {out_dir}", flush=True)
+        manifest["zip"] = str(out_dir.with_suffix(".zip"))
+    print(f"    {manifest['processed_s']:.1f} s of audio done in {manifest['total_s']:.1f} s "
+          f"(RTF {manifest['rtf']}) -> {out_dir}", flush=True)
     return manifest
 
 
@@ -325,6 +283,40 @@ def cmd_separate(args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------------------------
+# web app
+# ---------------------------------------------------------------------------------------------
+
+def _export_config_env(args: argparse.Namespace) -> None:
+    """The API/worker read config through load_config(); pass --config/--profile/--fake on as env vars."""
+    if args.config:
+        os.environ["GI_CONFIG"] = str(Path(args.config).resolve())
+    if args.profile:
+        os.environ["GI_PROFILE"] = args.profile
+    if args.fake:
+        os.environ["GI_FAKE"] = "1"
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    from .settings import Settings
+
+    _export_config_env(args)
+    settings = Settings.from_config(load_config())
+    uvicorn.run("app.api:create_default_app", factory=True, host=args.host or settings.host,
+                port=args.port or settings.port, reload=args.reload,
+                reload_dirs=[str(Path(__file__).resolve().parent)] if args.reload else None)
+    return 0
+
+
+def cmd_worker(args: argparse.Namespace) -> int:
+    from . import worker
+
+    _export_config_env(args)
+    return worker.main(["--once"] if args.once else [])
+
+
+# ---------------------------------------------------------------------------------------------
 
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="gi", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -352,6 +344,18 @@ def build_parser() -> argparse.ArgumentParser:
                     help="keep models loaded between stages (faster for several songs; needs more memory)")
     sp.add_argument("--fake", action="store_true", help="weight-free stand-in models (plumbing check)")
     sp.set_defaults(func=cmd_separate)
+
+    sv = sub.add_parser("serve", parents=[common], help="run the web API (the worker runs separately)")
+    sv.add_argument("--host", help="default: [server] host (127.0.0.1)")
+    sv.add_argument("--port", type=int, help="default: [server] port (8000)")
+    sv.add_argument("--reload", action="store_true", help="restart when code changes (development)")
+    sv.add_argument("--fake", action="store_true", help="weight-free stand-in models (sets GI_FAKE=1)")
+    sv.set_defaults(func=cmd_serve)
+
+    wp = sub.add_parser("worker", parents=[common], help="run the job worker (separates queued uploads)")
+    wp.add_argument("--fake", action="store_true", help="weight-free stand-in models (also GI_FAKE=1)")
+    wp.add_argument("--once", action="store_true", help="process at most one queued job, then exit")
+    wp.set_defaults(func=cmd_worker)
 
     dp = sub.add_parser("doctor", parents=[common], help="check GPU, memory, packages, weights and token")
     dp.add_argument("--sam", action="store_true", help="also load SAM Audio once and report its memory")
