@@ -1,140 +1,202 @@
-# Woodshed
+<p align="center">
+  <img src="docs/assets/banner.png" alt="Woodshed: lift the guitar out of a song. Learn it by ear, or play in its place." width="100%">
+</p>
 
-**Woodshed** is a library of your songs (`/`), **Add a song** (`/add`), a practice page per song
-(`/jobs/<id>`) and Help (`/help`). The look is described in [DESIGN.md](DESIGN.md).
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.11%E2%80%933.13-1d5c99" alt="Python 3.11 to 3.13">
+  <img src="https://img.shields.io/badge/FastAPI-backend-1d5c99" alt="FastAPI">
+  <img src="https://img.shields.io/badge/React_19-TypeScript-1d5c99" alt="React 19 with TypeScript">
+  <img src="https://img.shields.io/badge/PyTorch-Mel--Band_RoFormer-c6372f" alt="PyTorch, Mel-Band RoFormer">
+  <img src="https://img.shields.io/badge/Apple_Silicon-GPU-222222" alt="Runs on the Apple GPU">
+  <img src="https://img.shields.io/badge/Docker-ready-2670a8" alt="Docker">
+  <img src="https://img.shields.io/badge/runs-100%25_on_your_computer-9ed3b6" alt="Runs on your computer">
+</p>
 
-Isolate the **guitar** from a song to practise with, plus a "rest of the mix" backing track. Upload a song in the
-web app, wait a few minutes, then practise in the player. It runs on your Mac: nothing is uploaded anywhere.
+<p align="center">
+  <a href="#about">About</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#usage">Usage</a> ·
+  <a href="#setup">Setup</a> ·
+  <a href="#system-requirements">Requirements</a> ·
+  <a href="#expected-load">Expected load</a>
+</p>
 
-The model is becruily's open Mel-Band RoFormer guitar model. It needs about 3.3 GB of memory and takes about 1.5x the song's
-length on an M5 MacBook Air (measured on a 30-second clip).
+## About
 
-- [docs/STATUS.md](docs/STATUS.md): done, left to do, verification state
-- [docs/PLAN.md](docs/PLAN.md): the approved end-to-end plan
-- [docs/DECISIONS.md](docs/DECISIONS.md): decisions and research findings
-- [MODELS.md](MODELS.md): checkpoints, licenses, hashes, M0 results
-- [AGENTS.md](AGENTS.md) / [CLAUDE.md](CLAUDE.md): instructions for coding agents
+*Woodshedding* is musicians' slang for practising a part alone until you have it.
 
-## Setup (macOS on Apple Silicon, or Linux)
+Woodshed takes a song and splits it into two tracks: **the guitar** and **everything else**. Then it gives you a player
+built for practice. Listen to the guitar on its own to work out what is being played, or mute it and play the part
+yourself with the rest of the band. Slow the hard bit down, loop it, and go again.
 
-Requirements: [uv](https://docs.astral.sh/uv/), ffmpeg (`brew install ffmpeg`), and Python 3.12
-(uv installs it).
+It is a local web app. Your songs are processed on your own machine and are never uploaded anywhere.
+
+![The song library: each song painted in its own guitar finish](docs/assets/library.png)
+
+## Features
+
+**Separation**
+- Guitar and backing track from any MP3, WAV, FLAC or M4A, using becruily's Mel-Band RoFormer guitar model
+- The two tracks add back up to the original mix exactly
+- A queue that survives restarts, with live progress, cancel and retry
+
+**Practice player**
+- One guitar switch: **On**, **Off** (play along) or **Only** (learn by ear)
+- Slow down to 50% without changing the pitch
+- Loop any section by dragging across a waveform, or with `A` and `B` while it plays
+- Keyboard control for everything, so your hands stay near the guitar
+- Loop, speed and volumes remembered for each song
+
+**Library**
+- Every song gets its own vintage guitar colour
+- Search, drag and drop to add, and songs kept until you delete them
+- Download each track as WAV or MP3, or everything as a zip
+- Light and dark mode, and layouts for phone-width screens
+
+![The practice player with a loop set](docs/assets/song-light.png)
+
+<details>
+<summary>Dark mode</summary>
+
+![The practice player in dark mode](docs/assets/song-dark.png)
+
+</details>
+
+<sub>Screenshots use generated sample audio and made-up song names.</sub>
+
+## Usage
+
+1. Open the app and click **Add a song**, or drop a file onto the library.
+2. Wait while it separates. On a recent MacBook this takes about as long as the song.
+3. Open the song and practise.
+
+| Key | Action | Key | Action |
+|---|---|---|---|
+| `Space` | Play or pause | `A` / `B` | Set loop start / end |
+| `←` / `→` | Back / forward 5 s | `L` | Loop on or off |
+| `-` / `+` | Slower / faster | `R` | Back to the loop start |
+| `G` | Guitar: on, off, only | `Esc` / `U` | Clear loop / bring it back |
+
+## Setup
+
+| Platform | How | Status |
+|---|---|---|
+| macOS, Apple Silicon | [Native](#macos-apple-silicon) (uses the GPU) | **Tested with the real model** |
+| Linux | [Native](#linux-ubuntu--debian) or [Docker](#docker) | App and tests run; real model not tried |
+| Windows | [WSL2](#windows) or [Docker](#docker) | Not tested |
+
+First get the code:
 
 ```bash
-make setup            # torch + msst (+ mlx-audio on macOS)
-make fetch-models     # the guitar model (45 MB) -> models/, SHA-256 -> models/manifest.json
-make test             # unit tests; the "slow" ones build random-weight models through the real msst code
+git clone https://github.com/Gitax18/woodshed.git
+cd woodshed
 ```
 
-From the command line, without the web app:
+### macOS (Apple Silicon)
 
 ```bash
-python -m app.cli doctor                         # what this machine can run
-python -m app.cli separate song.mp3 --mp3 --zip  # stems in results/<song>/
+brew install ffmpeg node uv
+make setup frontend-setup    # Python and web dependencies
+make fetch-models            # the guitar model, about 45 MB
+make dev                     # open http://127.0.0.1:5173
 ```
 
-## The web app
-
-Needs Node 22+ for the frontend (`brew install node`).
+### Linux (Ubuntu / Debian)
 
 ```bash
-make setup frontend-setup   # Python deps + frontend deps (npm ci), once
-make dev-fake     # http://127.0.0.1:5173 with stand-in models (no downloads or GPU): try the app
-make dev          # the same with the real guitar model (make fetch-models first)
-make frontend-build         # or: build once, then `make api` + `make worker` serve it on :8000
+sudo apt update && sudo apt install -y ffmpeg make curl git
+curl -LsSf https://astral.sh/uv/install.sh | sh
+# Node 22 or newer is needed; Ubuntu's own package is often older. Install it with nvm: https://github.com/nvm-sh/nvm
+make setup frontend-setup
+make fetch-models
+make dev                     # open http://127.0.0.1:5173
 ```
 
-Upload a song, watch the progress, then practise in the player:
+On x86-64 Linux the standard PyTorch download includes NVIDIA libraries and is several GB. If you have no NVIDIA GPU,
+the Docker route downloads the smaller CPU build.
 
-- **Guitar: On / Off / Only** (`G` cycles): the full song, play along without the guitar, or the guitar alone.
-  Each stem also has a volume slider.
-- **Speed** 50–100 % without changing pitch (presets 50/70/85/100 %; `-`/`+` step 5 %).
-- **A–B loop:** `A` and `B` (or "Set start" / "Set end") at the playhead, or drag across any waveform. `R` restarts it,
-  `L` toggles it, `Esc` clears it and `U` brings
-  back the last one. Seeking outside the loop switches it off.
-- **Seek** by clicking any waveform; `Space` plays/pauses and `←`/`→` jump 5 s. `Space` still works after a click;
-  on a button reached with `Tab` it presses the button.
-- **Download** each stem as WAV or MP3, or everything as a zip. Your speed, mix and loop are remembered per song.
+### Windows
 
-The API queues jobs in SQLite (`data/jobs.sqlite3`); the worker process runs the models one job at a
-time and writes `data/jobs/<id>/`. Songs are kept until you delete them
-(set `[jobs] ttl_hours` to delete them after that many hours instead). No accounts: it binds to 127.0.0.1.
+Native Windows is not supported (the scripts expect a Unix shell). Use either:
 
-| Endpoint | What it does |
+- **WSL2:** run `wsl --install` in PowerShell, open Ubuntu, then follow the Linux steps above.
+- **Docker Desktop:** follow the Docker steps below in PowerShell.
+
+### Docker
+
+Works where Docker runs Linux containers. The containers use the **CPU**, which is much slower than a GPU.
+
+```bash
+make docker-up               # build, fetch the model once, start: http://127.0.0.1:8000
+make docker-down             # stop; your songs stay in Docker volumes
+```
+
+Without `make` (for example in PowerShell):
+
+```bash
+docker compose run --rm --build fetch-models
+docker compose up -d --build --wait
+docker compose down
+```
+
+Settings: `GI_PORT` (default `8000`) and `GI_WORKER_MEMORY` (default `7g`). For an NVIDIA GPU (**not tested**):
+`docker compose -f compose.yaml -f compose.gpu.yaml up --build -d`.
+
+On a Mac, install natively instead: containers cannot use the Apple GPU.
+
+### Try it without the model
+
+`make dev-fake` runs the whole app with simple filters in place of the model. No download or GPU needed. With Docker:
+`GI_FAKE=1 docker compose up -d --build`.
+
+## System requirements
+
+| | Tested | Notes |
+|---|---|---|
+| Computer | MacBook Air M5, 16 GB, macOS 26.6 | An 8 GB Mac has not been tried |
+| Memory | Model peaked at about 3.3 GB | GPU use is capped at 7 GB (`mps_limit_gb` in `config.toml`) |
+| Disk, install | about 1.4 GB | Python packages 1.2 GB, web packages 140 MB, model 45 MB |
+| Disk, Docker | image of about 2.4–2.6 GB | |
+| Software | Python 3.11–3.13, Node 22+, ffmpeg, [uv](https://docs.astral.sh/uv/) | uv installs Python if you lack it |
+| Browser | Chromium-based | Firefox and Safari have not been tried |
+
+## Expected load
+
+Measured on the MacBook Air above, on its GPU:
+
+| | |
 |---|---|
-| `POST /api/jobs` | multipart `file` (MP3/WAV/FLAC/M4A, ≤ 100 MB, ≤ 10 min) → 201 job |
-| `POST /api/jobs/import` | multipart `file` = a `gi separate --zip` result → 201 job, already done |
-| `GET /api/jobs`, `GET /api/jobs/{id}` | job status, progress, and once done: stem URLs and download URLs |
-| `GET /api/jobs/{id}/events` | Server-Sent Events: `progress`, then `done` / `error` / `cancelled` |
-| `GET /api/jobs/{id}/stems/{stem}.wav` / `.mp3` / `.peaks.json` | stems (Range requests work) and waveform peaks |
-| `GET /api/jobs/{id}/download.zip?format=wav\|mp3` | all stems + `job.json` |
-| `POST /api/jobs/{id}/cancel`, `DELETE /api/jobs/{id}` | cancel; delete job and files (409 while running) |
-| `POST /api/jobs/{id}/retry` | queue a failed or cancelled job again, without re-uploading |
-| `GET /api/models` | what this install can do, defaults, limits |
+| Separating a 3 min 5 s song | 3 min 8 s |
+| Separating a 30 s clip | 45 s (model loading is a larger share) |
+| Disk per 3-minute song | about 115 MB, plus about 100 MB once you download the WAV zip |
+| Songs at once | one; others wait in the queue |
+| Limits per file | 100 MB and 10 minutes |
 
-Errors look like `{"detail": {"code": "too_long", "message": "..."}}`. Codes: `too_large` (413),
-`unsupported` (415), `too_long` / `no_audio` / `corrupt` / `bad_options` / `sam_unavailable` /
-`bad_zip` / `bad_manifest` (422), `job_running` / `not_ready` (409), `not_found` (404).
+Separation on a CPU or an NVIDIA GPU has not been measured. While separating, expect the machine to be busy and warm;
+playing and practising afterwards is light.
 
-Example:
-
-```bash
-curl -F file=@song.mp3 http://127.0.0.1:8000/api/jobs     # -> {"id": "...", ...}
-curl -N http://127.0.0.1:8000/api/jobs/<id>/events                        # live progress
-curl -OJ "http://127.0.0.1:8000/api/jobs/<id>/download.zip?format=mp3"
-curl -F file=@results/My_Song.zip http://127.0.0.1:8000/api/jobs/import   # a `gi separate --zip` result
-```
-
-Tests: `make check` (ruff, pytest, tsc, Vitest) and `make e2e` (Playwright, full stack with stand-in
-models; run `cd frontend && npx playwright install chromium` once first).
-
-## Docker (Ubuntu, or Windows with WSL2)
-
-```bash
-make docker-up     # build, download the model (45 MB, once), start; http://127.0.0.1:8000
-make docker-down   # stop; songs and the model stay in Docker volumes
-GI_FAKE=1 docker compose up -d --build   # try it with stand-in models
-```
-
-One image (about 2.5 GB on disk) runs as two services, `api` (also serves the frontend) and `worker`. Weights are
-in a volume, not in the image. Settings: `GI_PORT` (default 8000), `GI_WORKER_MEMORY` (default `7g`).
-
-- **The containers run the model on the CPU.** On a Mac, use `make dev`: containers can't use the Apple GPU.
-- NVIDIA GPU (not tested yet): `docker compose -f compose.yaml -f compose.gpu.yaml up --build -d`.
-
-## Memory
-
-The Mac's GPU shares its RAM, so `config.toml` caps what the app may take: `[memory] mps_limit_gb = 7.0`. If a job needs
-more, it fails with "ran out of memory" instead of slowing the Mac.
-
-## Parked experiments
-
-Ukulele, the acoustic/electric split, HQ, vocal pre-clean and SAM Audio were tried and rejected by ear
-([DECISIONS.md](docs/DECISIONS.md) D42). The code is still here, off by default: `--profile experimental` turns it on.
-So are the tools around it: `notebooks/colab.ipynb`, `backend/gpu_service/`, the M0 spike (`make spike`) and the M3
-evaluation (`make eval`, `eval/testset/README.md`). Most need an NVIDIA GPU; don't run them on a 16 GB Mac.
-
-## Layout
+## How it works
 
 ```
-config.toml              model registry + pipeline defaults
-MODELS.md                checkpoints, licenses, hashes, verification status, M0 results
-configs/                 vendored MSST model configs (MIT)
-backend/app/audio        ffprobe validation, ffmpeg decode, WAV writing, DSP, overlap-add
-backend/app/separators   Separator interface, msst / SAM / ensemble / fake implementations, registry
-backend/app/pipeline     the separation tree (vocals -> guitar family -> ukulele -> split -> rest)
-backend/gpu_service      SAM Audio HTTP service (Modal app + plain FastAPI)
-backend/app/cli.py       `gi separate` / `gi doctor` / `gi serve` / `gi worker` (python -m app.cli)
-backend/app/api          FastAPI routes (jobs, SSE events, files, models)
-backend/app/jobs         job store (SQLite), runner (shared by CLI and worker), importer, folder layout
-backend/app/worker.py    job worker + TTL sweeper;  scripts/dev.py runs API + worker + Vite (make dev)
-backend/app/evaluation   M3: eval sets (MoisesDB / your stems), systems, metrics, HQ grid, report
-eval/                    testset/README.md; eval/sets and eval/out are git-ignored
-frontend/                React app: pages/ (upload, job), components/ (player), audio/engine.ts (playback)
-config.experimental.toml  profile that turns the parked features on
-config.colab.toml        profile for Colab's free T4 (merged over config.toml)
-notebooks/colab.ipynb    Colab notebook (generated by scripts/make_colab_notebook.py)
-requirements/            sam-cuda.txt: pinned SAM Audio install for CUDA machines
-spike/run_models.py      M0 spike
-scripts/fetch_models.py  weight downloader with SHA-256 manifest
+browser ──upload──▶ FastAPI ──queue (SQLite)──▶ worker ──▶ Mel-Band RoFormer ──▶ guitar + rest
+   ▲                   │
+   └── progress (SSE), stems, waveform peaks ◀─┘
 ```
+
+The web server never loads the model; one worker process does, so the app stays responsive. More in
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md), [docs/DECISIONS.md](docs/DECISIONS.md), [MODELS.md](MODELS.md) and
+[DESIGN.md](DESIGN.md).
+
+## Limitations and licence
+
+- Separation is not perfect: other instruments can bleed into the guitar, and quiet parts can be lost.
+- The app has no accounts and listens only on your own machine.
+- This repository has no licence file yet. The licence of the guitar model's weights is not confirmed either
+  (see [MODELS.md](MODELS.md)); check it before you distribute anything.
+- Only separate music you have the right to use.
+
+## Credits
+
+[becruily's Mel-Band RoFormer guitar model](https://huggingface.co/becruily/mel-band-roformer-guitar) ·
+[Music-Source-Separation-Training](https://github.com/ZFTurbo/Music-Source-Separation-Training) ·
+[wavesurfer.js](https://wavesurfer.xyz) · [Geist](https://vercel.com/font)
