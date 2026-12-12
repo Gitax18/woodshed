@@ -41,7 +41,7 @@ def paths_for(request: Request, job_id: str) -> JobPaths:
 def get_job(request: Request, job_id: str) -> Job:
     job = store_of(request).get(job_id) if valid_job_id(job_id) else None
     if job is None:
-        raise api_error(404, "not_found", "No such job (it may have expired).")
+        raise api_error(404, "not_found", "No such song (it may have been deleted).")
     return job
 
 
@@ -63,7 +63,7 @@ def job_view(job: Job, settings: Settings) -> dict[str, Any]:
         "duration_s": job["duration_s"], "options": job["options"],
         "created_at": iso(job["created_at"]), "started_at": iso(job["started_at"]),
         "finished_at": iso(job["finished_at"]),
-        "expires_at": iso((job["finished_at"] or job["created_at"]) + settings.ttl_s),
+        "expires_at": iso((job["finished_at"] or job["created_at"]) + settings.ttl_s) if settings.ttl_s > 0 else None,
         "events_url": f"{base}/events", "stems": [], "downloads": {},
     }
     result = job["result"]

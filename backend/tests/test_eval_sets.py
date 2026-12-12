@@ -62,7 +62,7 @@ def test_prepare_moisesdb_refs_and_partition(raw, tmp_path):
 def test_prepare_moisesdb_warns_on_unknown_types(raw, tmp_path, caplog):
     src = tmp_path / "db"
     synthetic.write_fake_moisesdb(src, seconds=2.0)
-    p = next(src.glob("*/*/data.json"))
+    p = min(src.glob("*/*/data.json"))          # the first song (it has guitars); glob order varies by filesystem
     data = json.loads(p.read_text())
     gtr = next(s for s in data["stems"] if s["stemName"] == "guitar")
     gtr["tracks"][0]["trackType"] = "baritone weirdness"

@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Job } from '../api'
-import { effectiveGain, StemEngine, type EngineSnapshot, type Loop, type StemMix } from '../audio/engine'
+import {
+  effectiveGain,
+  GUITAR_MODES,
+  guitarMode,
+  StemEngine,
+  type EngineSnapshot,
+  type Loop,
+  type StemMix,
+} from '../audio/engine'
 import { fetchPeaks, mergePeaks, normalizeTogether, type Peaks } from '../audio/peaks'
 import { StemTrack } from './StemTrack'
 import { Transport } from './Transport'
@@ -29,10 +37,75 @@ function load(id: string): Saved {
   }
 }
 
-function isTyping(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null
-  if (!el) return false
-  return el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(el.tagName)
+const SPEED_STEP = 0.05
+
+function isTextField(el: HTMLElement): boolean {
+  if (el.isContentEditable || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return true
+  return el instanceof HTMLInputElement && !['range', 'radio', 'checkbox', 'button'].includes(el.type)
+}
+
+/** Practice shortcuts for the whole page. A mouse click must not steal them: Space plays or pauses wherever
+ *  the pointer last was, and only a button or checkbox reached with Tab keeps Space for itself. */
+function installShortcuts(engine: StemEngine): () => void {
+  let tabbing = false // focus last moved with Tab, not the pointer
+  let swallowSpaceUp = false // Firefox clicks a focused button on keyup
+  const onPointer = () => {
+    tabbing = false
+  }
+  const onKeyUp = (e: KeyboardEvent) => {
+    if (e.key === ' ' && swallowSpaceUp) e.preventDefault()
+    swallowSpaceUp = false
+  }
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Tab') tabbing = true
+    const el = e.target as HTMLElement
+    if (e.metaKey || e.ctrlKey || e.altKey || isTextField(el)) return
+    if (e.key === ' ') {
+      const activates = el.tagName === 'BUTTON' || (el instanceof HTMLInputElement && el.type === 'checkbox')
+      if (tabbing && activates) return
+      e.preventDefault()
+      swallowSpaceUp = true
+      if (!e.repeat) void engine.toggle()
+      return
+    }
+    const s = engine.snapshot
+    const key = e.key.toLowerCase()
+    if (key.startsWith('arrow')) {
+      const control = el.tagName === 'INPUT'
+      if (control && tabbing) return // a slider or the switch reached with Tab uses the arrows
+      const sideways = key === 'arrowleft' || key === 'arrowright'
+      if (sideways || control) e.preventDefault() // a clicked control must not move under a seek
+      if (sideways) engine.skip(key === 'arrowleft' ? -5 : 5)
+    } else if (key === '-') {
+      engine.setRate(Math.round((s.rate - SPEED_STEP) * 100) / 100)
+    } else if (key === '+' || key === '=') {
+      engine.setRate(Math.round((s.rate + SPEED_STEP) * 100) / 100)
+    } else if (e.repeat) {
+      return
+    } else if (key === 'a') {
+      engine.markLoopStart()
+    } else if (key === 'b') {
+      engine.markLoopEnd()
+    } else if (key === 'r') {
+      engine.restart()
+    } else if (key === 'l') {
+      engine.setLoopOn(!s.loopOn)
+    } else if (key === 'g') {
+      engine.setGuitar(GUITAR_MODES[(GUITAR_MODES.indexOf(guitarMode(s.mix)) + 1) % GUITAR_MODES.length])
+    } else if (key === 'u') {
+      engine.restoreLoop()
+    } else if (key === 'escape') {
+      engine.clearLoop()
+    }
+  }
+  window.addEventListener('keydown', onKey)
+  window.addEventListener('keyup', onKeyUp)
+  window.addEventListener('pointerdown', onPointer, true)
+  return () => {
+    window.removeEventListener('keydown', onKey)
+    window.removeEventListener('keyup', onKeyUp)
+    window.removeEventListener('pointerdown', onPointer, true)
+  }
 }
 
 export function Player({ job }: { job: Job }) {
@@ -50,6 +123,7 @@ export function Player({ job }: { job: Job }) {
     const saved = load(job.id)
     if (saved.rate) e.setRate(saved.rate)
     for (const [name, m] of Object.entries(saved.mix ?? {})) e.setMix(name, m)
+    e.setGuitar(guitarMode(e.snapshot.mix)) // older saves could mix solo and mute in ways the switch can't show
     if (saved.loop) e.setLoop(saved.loop.a, saved.loop.b, saved.loopOn ?? false)
     const off = e.subscribe(setState)
     setEngine(e)
@@ -84,36 +158,9 @@ export function Player({ job }: { job: Job }) {
   }, [job.id, state?.rate, state?.mix, state?.loop, state?.loopOn])
 
   const seek = useCallback((t: number) => engine?.seek(t), [engine])
-  const toggleSolo = useCallback(
-    (name: string) => {
-      if (!engine || !state) return
-      engine.soloOnly(state.mix[name]?.solo ? null : name)
-    },
-    [engine, state],
-  )
+  const setLoop = useCallback((l: Loop) => engine?.setLoop(l.a, l.b, true), [engine])
 
-  useEffect(() => {
-    if (!engine) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return
-      if (e.key === ' ' && !isTyping(e.target)) {
-        e.preventDefault()
-        void engine.toggle()
-      } else if (isTyping(e.target) && (e.target as HTMLElement).tagName === 'INPUT') {
-        return // arrows belong to sliders
-      } else if (e.key === 'ArrowLeft') {
-        engine.skip(-5)
-      } else if (e.key === 'ArrowRight') {
-        engine.skip(5)
-      } else if (e.key === 'l' || e.key === 'L') {
-        engine.setLoopOn(!engine.snapshot.loopOn)
-      } else if (e.key === 'Escape') {
-        engine.clearLoop()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [engine])
+  useEffect(() => (engine ? installShortcuts(engine) : undefined), [engine])
 
   const overview = useMemo(() => {
     const all = Object.values(peaks)
@@ -132,26 +179,38 @@ export function Player({ job }: { job: Job }) {
         onRate={(r) => engine.setRate(r)}
         onLoopOn={(on) => engine.setLoopOn(on)}
         onClearLoop={() => engine.clearLoop()}
+        onRestoreLoop={() => engine.restoreLoop()}
+        onMarkStart={() => engine.markLoopStart()}
+        onMarkEnd={() => engine.markLoopEnd()}
+        guitar={guitarMode(state.mix)}
+        onGuitar={(mode) => engine.setGuitar(mode)}
       />
       {state.error && (
         <p className="error" role="alert">
-          {state.error}
+          {state.error}{' '}
+          <button type="button" onClick={() => window.location.reload()}>
+            Reload the player
+          </button>
         </p>
       )}
       {!state.ready && !state.error && <p className="hint">Loading the stems…</p>}
 
       <div className="overview">
+        <p className="overview-label">
+          <strong>Whole song</strong> <span className="hint">drag across any waveform to loop that part</span>
+        </p>
         {overview ? (
           <Waveform
             peaks={overview.data}
             duration={duration}
             media={engine.master}
-            height={72}
+            height={80}
             label="Whole song"
             onSeek={seek}
             loop={state.loop}
             loopOn={state.loopOn}
-            onLoopChange={(l) => engine.setLoop(l.a, l.b, true)}
+            onLoopChange={setLoop}
+            mark={state.mark}
           />
         ) : (
           <div className="waveform waveform-placeholder overview-placeholder" aria-hidden="true" />
@@ -169,8 +228,11 @@ export function Player({ job }: { job: Job }) {
             mix={state.mix[stem.name]}
             audible={effectiveGain(state.mix, stem.name) > 0}
             onMix={(change) => engine.setMix(stem.name, change)}
-            onSolo={() => toggleSolo(stem.name)}
             onSeek={seek}
+            loop={state.loop}
+            loopOn={state.loopOn}
+            onLoopChange={setLoop}
+            mark={state.mark}
           />
         ))}
       </div>
@@ -187,7 +249,12 @@ export function Player({ job }: { job: Job }) {
             MP3 zip
           </a>
         )}
-        <span className="hint">Space play/pause · ←/→ 5 s · L loop on/off · Esc clear loop</span>
+        <span className="hint shortcuts">
+          <kbd>Space</kbd> play · <kbd>←</kbd>
+          <kbd>→</kbd> 5 s · <kbd>-</kbd>
+          <kbd>+</kbd> speed · <kbd>G</kbd> guitar · <kbd>A</kbd>
+          <kbd>B</kbd> set loop · <kbd>R</kbd> restart · <kbd>L</kbd> loop on/off · <kbd>Esc</kbd> clear · <kbd>U</kbd> undo
+        </span>
       </div>
     </section>
   )

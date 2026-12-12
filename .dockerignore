@@ -1,0 +1,18 @@
+# Allowlist: nothing else (weights, job data, songs, .env, .venv) reaches the build.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!config.toml
+!config.experimental.toml
+!configs
+!backend/app
+!scripts/fetch_models.py
+!frontend
+frontend/node_modules
+frontend/dist
+frontend/test-results
+frontend/playwright-report
+frontend/e2e
+**/__pycache__
+**/.DS_Store

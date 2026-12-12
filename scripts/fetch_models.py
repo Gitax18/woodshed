@@ -1,6 +1,7 @@
 """Download model weights listed under `files` in config.toml and record their SHA-256.
 
-    uv run python scripts/fetch_models.py               # all local models
+    uv run python scripts/fetch_models.py               # what the app uses: the guitar model
+    uv run python scripts/fetch_models.py --all         # also the parked models (Demucs, vocals)
     uv run python scripts/fetch_models.py --only demucs_6s
     uv run python scripts/fetch_models.py --sam         # also pre-download gated SAM Audio (HF access + token)
 
@@ -89,6 +90,7 @@ def main() -> int:
     ap.add_argument("--config")
     ap.add_argument("--profile", help="config profile, e.g. colab (default: $GI_PROFILE)")
     ap.add_argument("--only", help="comma-separated model names")
+    ap.add_argument("--all", action="store_true", help="also the parked models (guitar_only in config.toml)")
     ap.add_argument("--force", action="store_true", help="re-download even if present")
     ap.add_argument("--sam", action="store_true", help="also pre-download the SAM Audio checkpoint")
     args = ap.parse_args()
@@ -99,7 +101,7 @@ def main() -> int:
     only = set(args.only.split(",")) if args.only else None
 
     failures = 0
-    for name, spec in cfg.models.items():
+    for name, spec in (cfg.models if args.all or only else cfg.active_models).items():
         if only and name not in only or not spec.get("files"):
             continue
         for item in spec["files"]:

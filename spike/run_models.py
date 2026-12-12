@@ -88,7 +88,7 @@ def ukulele_absorption(mix: np.ndarray, reg: Registry) -> tuple[Stems, dict]:
 
 
 def full_pipeline(mix: np.ndarray, reg: Registry) -> tuple[Stems, dict]:
-    opts = PipelineOptions.from_config(reg.cfg, guitar=True, ukulele=True, split=True)
+    opts = PipelineOptions.from_config(reg.cfg, guitar_only=False, guitar=True, ukulele=True, split=True)
     result = run_pipeline(mix, opts, reg)
     return result.stems, {"stage_seconds": {k: round(v, 2) for k, v in result.timings_s.items()}}
 

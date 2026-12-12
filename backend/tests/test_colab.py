@@ -7,6 +7,7 @@ import json
 import re
 import sys
 import zipfile
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -103,6 +104,45 @@ class SmallGpuSamBackend(FakeSamBackend):
         return super().separate(mono, description, **kw)
 
 
+@pytest.mark.slow
+def test_torch_backend_loads_with_the_installed_huggingface_hub(tmp_path, monkeypatch):
+    """SAM's `_from_pretrained` (same signature below) requires `proxies` and `resume_download`, which
+    huggingface_hub >= 1.0 no longer passes, and hands them to snapshot_download, which rejects them."""
+    torch = pytest.importorskip("torch")
+    import huggingface_hub
+
+    seen = {}
+
+    class SAMAudio(torch.nn.Module, huggingface_hub.ModelHubMixin):
+        @classmethod
+        def _from_pretrained(cls, *, model_id, cache_dir, force_download, proxies, resume_download,
+                             local_files_only, token, map_location="cpu", strict=True, revision=None, **model_kwargs):
+            seen.update(model_id=model_id, model_kwargs=model_kwargs)
+            return cls()
+
+    class SAMAudioProcessor:
+        audio_sampling_rate = 48_000
+
+        @classmethod
+        def from_pretrained(cls, path):
+            seen["processor"] = path
+            return cls()
+
+    def snapshot_download(repo_id):
+        seen["repo_id"] = repo_id
+        return str(tmp_path)
+
+    (tmp_path / "config.json").write_text("{}")
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", snapshot_download)
+    monkeypatch.setitem(sys.modules, "sam_audio",
+                        SimpleNamespace(SAMAudio=SAMAudio, SAMAudioProcessor=SAMAudioProcessor))
+    b = TorchSamBackend("facebook/sam-audio-base", device="cpu", load_kwargs={"text_ranker": "none"})
+    b.load()
+    assert seen["repo_id"] == "facebook/sam-audio-base"
+    assert seen["model_id"] == seen["processor"] == str(tmp_path)
+    assert seen["model_kwargs"] == {"text_ranker": None}
+
+
 def test_is_out_of_memory():
     assert is_out_of_memory(OutOfMemoryError("x"))
     assert is_out_of_memory(RuntimeError("MPS backend out of memory"))
@@ -142,7 +182,7 @@ def test_sam_does_not_retry_other_errors():
 def test_cli_separate_fake_writes_stems_manifest_zip(tmp_path):
     song = ffmpeg_tone(tmp_path / "My Song (demo).mp3", 6.0, ["-c:a", "libmp3lame"])
     out = tmp_path / "results"
-    code = cli.main(["separate", "--fake", "--ukulele", "--split", "--mp3", "--zip", "--out", str(out), str(song)])
+    code = cli.main(["separate", "--profile", "experimental", "--fake", "--ukulele", "--split", "--mp3", "--zip", "--out", str(out), str(song)])
     assert code == 0
     folder = out / "My_Song_demo"
     manifest = json.loads((folder / "job.json").read_text())

@@ -90,14 +90,14 @@ def run_system(system: System, mix: np.ndarray, refs: dict[str, np.ndarray], reg
     if system.custom == "mix":
         return {t: mix for t in (GUITAR, UKULELE, ELECTRIC, ACOUSTIC, REST)}, {}
     if system.custom == "split_oracle":
-        opts = PipelineOptions.from_config(cfg)
+        opts = PipelineOptions.from_config(cfg, guitar_only=False)
         sep = registry.get(opts.sam_model)
         out = sep.separate(refs[GUITAR], {opts.split_prompt})
         if opts.unload_between_stages:
             sep.unload()
         return {opts.split_prompt: out[opts.split_prompt], COMPLEMENT[opts.split_prompt]: out[OTHER]}, \
             {"split_prompt": opts.split_prompt}
-    opts = PipelineOptions.from_config(cfg, **system.options)
+    opts = PipelineOptions.from_config(cfg, guitar_only=False, **system.options)
     result = run_pipeline(mix, opts, registry)
     return dict(result.stems), {"stages_s": {k: round(v, 3) for k, v in result.timings_s.items()},
                                 "options": {k: v for k, v in system.options.items()}}

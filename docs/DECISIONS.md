@@ -261,6 +261,53 @@ pandas).
 - `report` merges several output folders (Colab's SAM runs plus the Mac's local runs). When there is a
   duplicate, the later folder wins, but a later failure never hides an earlier success.
 
+**D40. Complex `scatter_add_` is patched on Apple GPUs** (2026-12-11, `separators/msst.py`).
+- Mel-Band RoFormer sums complex masks with it; torch 2.11 raises "scatter(): Yet not supported for complex" on MPS,
+  and `PYTORCH_ENABLE_MPS_FALLBACK` doesn't catch that error.
+- The patch adds real and imaginary parts separately, only for complex tensors on MPS. CUDA and CPU are unchanged.
+  A test checks that MPS matches the CPU.
+
+**D41. Real models don't run on the Mac; they run on Colab.** (2026-12-11, user request: RAM reached 95 %. **Superseded by D43** for the guitar model.)
+- This extends D15 to the local models too: the spike and `eval SYSTEMS=all` (not just `sam`) run in the notebook.
+- The Mac runs only the light parts: the web app without models (`make dev-fake`, importing Colab zips) and tests.
+- The free tier still can't host the app (D15), so where to deploy it is open (M4).
+
+**D42. Guitar RoFormer only; SAM is dropped for now.** (2026-12-11, user's listening test.)
+- On a real 30 s clip the user found only the plain guitar RoFormer stem good. SAM as the guitar extractor, SAM
+  clean-up of the RoFormer stem, the acoustic/electric split and the ukulele stem were all rejected; vocal
+  pre-clean was rejected earlier. The code stays; none of it is the default.
+- `[pipeline] guitar_only = true` in config.toml enforces it: `PipelineOptions.validate()` refuses the parked options
+  (so the API, worker and CLI all do), `GET /api/models` reports `guitar_only`, the upload page shows no options, and
+  `make fetch-models` downloads only the guitar model. `config.experimental.toml` turns everything back on. The eval
+  and the spike always allow the parked options, since comparing them is their job.
+
+**D43. The guitar model runs on the Mac, with a GPU memory limit.** (2026-12-11, the user agreed; replaces D41 for this
+model and the plan to run it on Kaggle.)
+- RoFormer's attention was the memory hog: CUDA has a memory-efficient version, but MPS builds the whole matrix
+  (60 bands x 8 heads x 1101 x 1101 floats = 2.2 GB), so a 4 GB limit failed. `msst.py` now runs it in slices of
+  at most 256 MB on MPS. Bands are independent there, so the result is the same.
+- `[memory] mps_limit_gb` (7.0; 4.0 at first, raised at the user's request the same day) caps the process: past it torch raises "out of memory" and the job fails with a message,
+  instead of the Mac running out of RAM.
+- Measured on 30 s of a real song: peak footprint 3.3 GB (MPS 2.7 GB, 8.9 GB before on a 20 s clip), RTF 1.49.
+
+**D44. The app is containerized; the model weights are not baked into the image.** (2026-12-12, user request.)
+- One image (frontend build + API + worker + CPU PyTorch), run by `compose.yaml` as `api` and `worker`. This is the
+  Dockerfile part of M4; the Modal/SAM part stays parked.
+- The model's runtime is in the container; the weights are in a `models` volume filled by `fetch-models`. That keeps
+  the image reusable when the model changes, and doesn't redistribute a checkpoint whose license isn't confirmed
+  (see MODELS.md).
+- No separate model server: one worker runs one model, so an HTTP hop would add moving parts for nothing.
+- torch/torchaudio come from PyTorch's CPU index (PyPI's x86_64 Linux wheels pull in the NVIDIA libraries);
+  `compose.gpu.yaml` switches the index to CUDA. Versions still come from `uv.lock`.
+- D3 still holds: dev on the Mac stays native.
+
+**D45. One guitar switch instead of solo and mute; practice shortcuts survive mouse clicks.** (2026-12-12, user chose.)
+- On / Off / Only covers both jobs with two stems and can't silence everything. Every stem except `rest` belongs to it.
+- `Space` plays or pauses unless a button or checkbox was reached with `Tab`; `A`/`B` set the loop, `R` restarts,
+  `-`/`+` change speed, `G` moves the switch, `U` restores the last loop. Arrows follow the same pointer-vs-`Tab` rule.
+- A seek outside an active loop switches the loop off (it stays drawn); ±5 s stays inside it.
+- A failed or cancelled job can be queued again from the upload already on disk (`POST /api/jobs/{id}/retry`).
+
 ## Research findings (with sources)
 
 Checked on 2026-12-08/09 by reading source code. Hugging Face itself was unreachable, so model-card
@@ -300,3 +347,11 @@ facts come from search results and mirrors (marked V\* in MODELS.md).
   there involved uninstalling TensorFlow and pinning protobuf. No report of inference on a T4 was
   found. Dependencies include perception-models (which pulls xformers), dacvae, ImageBind and CLAP
   from git; torch is unpinned.
+
+## D47: Woodshed: the UI redesign (2026-12-12)
+
+- The app is named **Woodshed** in the UI (user's choice). Repository, packages and env vars keep their names.
+- The home screen is the song library; upload moved to `/add`. Songs are kept until deleted (`ttl_hours = 0`;
+  a positive value still expires them). `expires_at` is null then.
+- Look: "Factory colours", with Geist after the user asked for a more modern font. DESIGN.md holds the rules.
+- A song's finish is chosen by the browser (least used so far) and kept in localStorage, like its loop and speed.

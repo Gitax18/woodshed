@@ -128,6 +128,15 @@ class JobStore:
             conn.execute("UPDATE jobs SET cancel_requested = 1 WHERE id = ? AND status = 'running'", (job_id,))
         return self.get(job_id)
 
+    def retry(self, job_id: str, now: float | None = None) -> Job | None:
+        """Queue a failed or cancelled job again. Returns None if it is in any other state."""
+        now = time.time() if now is None else now
+        with self._conn() as conn:
+            return _row(conn.execute(
+                "UPDATE jobs SET status = 'queued', stage = '', progress = 0, error = NULL, attempts = 0, "
+                "cancel_requested = 0, started_at = NULL, finished_at = NULL, created_at = ? "
+                "WHERE id = ? AND status IN ('error', 'cancelled') RETURNING *", (now, job_id)).fetchone())
+
     def delete(self, job_id: str) -> str:
         """Delete a job that is not running. Returns 'deleted', 'running' or 'missing'."""
         with self._conn() as conn:
@@ -140,7 +149,10 @@ class JobStore:
 
     # -- maintenance ----------------------------------------------------------------------------
     def expired(self, ttl_s: float, now: float | None = None) -> list[str]:
-        """Finished jobs older than the TTL, and queued jobs never picked up within it. Never running ones."""
+        """Finished jobs older than the TTL, and queued jobs never picked up within it. Never running ones.
+        A TTL of 0 keeps everything."""
+        if ttl_s <= 0:
+            return []
         cutoff = (time.time() if now is None else now) - ttl_s
         with self._conn() as conn:
             rows = conn.execute(

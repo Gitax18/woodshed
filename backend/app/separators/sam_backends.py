@@ -10,6 +10,7 @@ imported anywhere, including the GPU service image.
 
 from __future__ import annotations
 
+import os
 from typing import Any, Protocol
 
 import numpy as np
@@ -101,13 +102,19 @@ class TorchSamBackend:
         if self._model is not None:
             return
         import torch
+        from huggingface_hub import snapshot_download
         from sam_audio import SAMAudio, SAMAudioProcessor
 
         capability = torch.cuda.get_device_capability() if self.device.startswith("cuda") and \
             torch.cuda.is_available() else None
         self.dtype = resolve_dtype(self.requested_dtype, capability)
         self._torch_dtype = getattr(torch, self.dtype)
-        model = SAMAudio.from_pretrained(self.model_id, **self.load_kwargs)
+        # huggingface_hub >= 1.0 strips `proxies` and `resume_download` from `from_pretrained`, but SAM's loader
+        # requires both. So download the files here and call that loader directly (for a local folder it ignores them).
+        path = self.model_id if os.path.isdir(self.model_id) else snapshot_download(self.model_id)
+        model = SAMAudio._from_pretrained(model_id=path, cache_dir=None, force_download=False, proxies=None,
+                                          resume_download=False, local_files_only=False, token=None,
+                                          **self.load_kwargs)
         self.modules_mb = {name: round(sum(p.numel() * p.element_size() for p in child.parameters()) / MB, 1)
                            for name, child in model.named_children()}
         self.dropped, self.missing = drop_modules(model, self.drop)
@@ -115,7 +122,7 @@ class TorchSamBackend:
             print(f"[sam] drop_modules: no submodule named {self.missing}; top-level submodules are "
                   f"{sorted(self.modules_mb)}", flush=True)
         self._model = model.eval().to(self.device, dtype=self._torch_dtype)
-        self._processor = SAMAudioProcessor.from_pretrained(self.model_id)
+        self._processor = SAMAudioProcessor.from_pretrained(path)
         self.sample_rate = int(self._processor.audio_sampling_rate)
 
     def unload(self) -> None:

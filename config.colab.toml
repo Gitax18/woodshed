@@ -18,4 +18,5 @@ predict_spans = false
 reranking_candidates = 1
 
 [pipeline]
+guitar_only = false             # Colab was for the SAM experiments, now parked (DECISIONS D42)
 unload_between_stages = true     # never keep RoFormer and SAM on the 15 GB card at the same time

@@ -1,0 +1,22 @@
+# NVIDIA GPU (Linux or WSL2 with the NVIDIA Container Toolkit). Not tested yet.
+#   docker compose -f compose.yaml -f compose.gpu.yaml up --build -d
+services:
+  api:
+    image: guitar-isolator:cuda
+    build: &cuda
+      context: .
+      args:
+        TORCH_INDEX: https://download.pytorch.org/whl/cu130
+  worker:
+    image: guitar-isolator:cuda
+    build: *cuda
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+  fetch-models:
+    image: guitar-isolator:cuda
+    build: *cuda

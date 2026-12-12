@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 
@@ -19,24 +18,25 @@ test.beforeAll(() => {
 
 const engine = <T>(page: Page, fn: string) => page.evaluate(`(() => { const e = window.__giEngine; return ${fn} })()`) as Promise<T>
 
-test('upload, progress, practise with the stems, download, reload, import', async ({ page, request }) => {
+test('upload, progress, practise with the stems, download, reload', async ({ page, request }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
 
-  // upload with every SAM option (stand-in models make SAM available)
+  // guitar only: no options to choose
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Separate a song' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your songs' })).toBeVisible()
+  await page.locator('header').getByRole('link', { name: 'Add a song' }).click()
+  await expect(page.getByRole('heading', { name: 'Add a song' })).toBeVisible()
   await page.getByTestId('song-input').setInputFiles(song)
-  await page.getByRole('checkbox', { name: /ukulele/i }).check()
-  await page.getByRole('checkbox', { name: /split/i }).check()
+  await expect(page.getByText(/You get two stems/)).toBeVisible()
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
   await page.getByRole('button', { name: 'Separate' }).click()
   await expect(page).toHaveURL(/\/jobs\/[\w-]+$/)
-  const jobUrl = page.url()
 
   // the job finishes and the player shows one row per stem
-  await expect(page.locator('.stem')).toHaveCount(5, { timeout: 60_000 })
+  await expect(page.locator('.stem')).toHaveCount(2, { timeout: 60_000 })
   const names = await page.locator('.stem').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.stem))
-  expect(names).toEqual(['guitar', 'electric_guitar', 'acoustic_guitar', 'ukulele', 'rest'])
+  expect(names).toEqual(['guitar', 'rest'])
   await expect(page.locator('.overview canvas').first()).toBeVisible()
   const play = page.getByRole('button', { name: 'Play' })
   await expect(play).toBeEnabled()
@@ -45,15 +45,15 @@ test('upload, progress, practise with the stems, download, reload, import', asyn
   await play.click()
   await expect.poll(() => engine<number>(page, 'e.snapshot.time')).toBeGreaterThan(1)
 
-  // solo guitar: every other stem is silent
-  await page.locator('[data-stem=guitar] .toggle-solo').click()
+  // guitar only: every other stem is silent
+  await page.getByText('Only', { exact: true }).click()
   // (gains ramp over ~15 ms to avoid clicks, so poll)
   await expect
     .poll(async () => {
       const gains = await engine<Record<string, number>>(page, 'e.stats().gains')
       return Object.entries(gains).map(([k, g]) => `${k}:${g > 0.99 ? 1 : g < 0.001 ? 0 : 'ramping'}`)
     })
-    .toEqual(['guitar:1', 'electric_guitar:0', 'acoustic_guitar:0', 'ukulele:0', 'rest:0'])
+    .toEqual(['guitar:1', 'rest:0'])
 
   // 70 %: every element slowed down with pitch preserved
   await page.getByRole('button', { name: '70%' }).click()
@@ -88,7 +88,7 @@ test('upload, progress, practise with the stems, download, reload, import', asyn
 
   // downloads
   for (const href of [
-    await page.locator('[data-stem=ukulele] a', { hasText: 'WAV' }).getAttribute('href'),
+    await page.locator('[data-stem=guitar] a', { hasText: 'WAV' }).getAttribute('href'),
     await page.locator('[data-stem=rest] a', { hasText: 'MP3' }).getAttribute('href'),
     await page.getByRole('link', { name: 'MP3 zip' }).getAttribute('href'),
   ]) {
@@ -96,23 +96,18 @@ test('upload, progress, practise with the stems, download, reload, import', asyn
   }
   const wavZip = await request.get((await page.getByRole('link', { name: 'WAV zip' }).getAttribute('href'))!)
   expect(wavZip.status()).toBe(200)
-  const zipPath = path.join(tmp, 'Smoke_Test_Song-stems-wav.zip')
-  writeFileSync(zipPath, await wavZip.body())
 
   // a reload of /jobs/<id> works (SPA fallback) and keeps the practice settings
   await page.reload()
-  await expect(page.locator('.stem')).toHaveCount(5)
+  await expect(page.locator('.stem')).toHaveCount(2)
   await expect(page.getByRole('button', { name: '70%' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('[data-stem=guitar] .toggle-solo')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('radio', { name: 'Only' })).toBeChecked()
 
-  // import the WAV zip as a Colab result: a second, finished job
   await page.goto('/')
-  await expect(page.getByText('Smoke Test Song.mp3').first()).toBeVisible()
-  await page.getByTestId('zip-input').setInputFiles(zipPath)
-  await expect(page).toHaveURL(/\/jobs\/[\w-]+$/)
-  expect(page.url()).not.toBe(jobUrl)
-  await expect(page.locator('.stem')).toHaveCount(5)
-  await expect(page.getByText(/imported/).first()).toBeVisible()
+  const chip = page.getByRole('link', { name: 'Smoke Test Song' }).first()
+  await expect(chip).toBeVisible()
+  await chip.click()
+  await expect(page.locator('.stem')).toHaveCount(2)
 
   expect(errors).toEqual([])
 })

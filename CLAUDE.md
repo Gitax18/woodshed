@@ -16,10 +16,10 @@
 ## Notes for Claude
 
 - The user wants questions only when they block progress. Prefer a sensible default and say which one you picked.
-- Real model runs happen on Google Colab (`notebooks/colab.ipynb`) or the Mac; you can't run Colab yourself,
-  so ask the user to run the notebook and paste back `summary.md` / `gi doctor` output, then record it.
-- Real model runs need weights (`make fetch-models`), and SAM needs HF access plus a GPU or MLX. Run
-  `make spike-fake` / `make test-fast` to check plumbing changes quickly. Don't claim a model works until it
-  has run on real audio, and record the result in MODELS.md.
+- **Guitar only** (DECISIONS D42): don't work on or suggest the parked features (ukulele, split, HQ, pre-clean, SAM, Colab,
+  Kaggle) unless asked. The user judges quality by ear.
+- The guitar model runs on the user's 16 GB Mac with a memory limit (D43). Don't raise `mps_limit_gb` or run any other
+  real model there without asking. `make dev-fake` / `make test-fast` check plumbing with no model.
+- Don't claim a model works until it has run on real audio, and record the result in MODELS.md.
 - Never commit `models/`, `data/`, `spike/out/` or audio files. Never put tokens in files.
 - Commit only when asked. Keep commit messages descriptive.

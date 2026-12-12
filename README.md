@@ -1,13 +1,14 @@
 # guitar-isolator
 
-Isolate guitar and ukulele stems from songs to practise with, plus a "rest of the mix" backing
-track. The models are open: becruily's Mel-Band RoFormer guitar model, Demucs htdemucs_6s, and Meta
-SAM Audio for ukulele and the acoustic/electric split. All of them sit behind one `Separator`
-interface (`backend/app/separators`), so they can be swapped, compared or combined from `config.toml`.
+The app is called **Woodshed**: a library of your songs (`/`), **Add a song** (`/add`), a practice page per song
+(`/jobs/<id>`) and Help (`/help`). The look is described in [DESIGN.md](DESIGN.md).
 
-**Status: M1 (API + worker), M2 (web app + practice player) and the M3 evaluation tooling are built;
-M3's real numbers need real model runs.** Tests pass with stand-in models; no real model has run yet. The models run on **Google Colab's free
-GPU** (see below) or on the Mac, and Colab results can be imported into the web app.
+Isolate the **guitar** from a song to practise with, plus a "rest of the mix" backing track. Upload a song in the
+web app, wait a few minutes, then practise in the player. It runs on your Mac: nothing is uploaded anywhere.
+
+The model is becruily's open Mel-Band RoFormer guitar model. It needs about 3.3 GB of memory and takes about 1.5x the song's
+length on an M5 MacBook Air (measured on a 30-second clip).
+
 - [docs/STATUS.md](docs/STATUS.md): done, left to do, verification state
 - [docs/PLAN.md](docs/PLAN.md): the approved end-to-end plan
 - [docs/DECISIONS.md](docs/DECISIONS.md): decisions and research findings
@@ -21,44 +22,15 @@ Requirements: [uv](https://docs.astral.sh/uv/), ffmpeg (`brew install ffmpeg`), 
 
 ```bash
 make setup            # torch + msst (+ mlx-audio on macOS)
-make fetch-models     # becruily guitar, htdemucs_6s, Kim vocal RoFormer -> models/, SHA-256 -> models/manifest.json
+make fetch-models     # the guitar model (45 MB) -> models/, SHA-256 -> models/manifest.json
 make test             # unit tests; the "slow" ones build random-weight models through the real msst code
 ```
 
-For SAM Audio (ukulele and the acoustic/electric split), first request access to
-`facebook/sam-audio-base` on Hugging Face and run `hf auth login`. Then pick a backend:
-
-| `SAM_BACKEND` | Where SAM runs | Notes |
-|---|---|---|
-| `remote` (default) | rented GPU via `backend/gpu_service` (Modal or any CUDA box) | set `GPU_SERVICE_URL` and `GPU_SERVICE_TOKEN`; see [backend/gpu_service/README.md](backend/gpu_service/README.md) |
-| `mlx` | on the Mac through mlx-audio (experimental) | M0 checks whether it is usable on 16 GB |
-| `torch` | official code, on a CUDA machine | Colab (`--profile colab` sets this), or the spike on a GPU box |
-| `none` | disabled | ukulele and split runs are skipped |
-
-## Run it on Google Colab (free GPU)
-
-`notebooks/colab.ipynb` runs everything on Colab's free T4: the guitar RoFormer, Demucs, the vocal
-model and SAM Audio (ukulele, acoustic/electric split). Nothing runs on your Mac.
-
-1. Get the code to Colab: push this repo to GitHub (private works: add a `GH_TOKEN` Colab secret), or
-   run `git bundle create guitar-isolator.bundle --all` and upload the file to Google Drive under
-   `guitar-isolator/`.
-2. Open the notebook in Colab: *File → Upload notebook* (or, once on GitHub,
-   `https://colab.research.google.com/github/<you>/guitar-isolator/blob/main/notebooks/colab.ipynb`).
-3. *Runtime → Change runtime type → T4 GPU*. For SAM, request access to `facebook/sam-audio-base` on
-   Hugging Face and add your token as the Colab secret `HF_TOKEN`.
-4. Run the cells in order. Results (24-bit WAV + MP3 per stem, `job.json`, a zip per song) download
-   to your computer and stay on Drive under `guitar-isolator/results/`. Import a zip into the web app
-   on the web app's start page ("Import a Colab result").
-
-The notebook follows Colab's free-tier rules: it starts no web server, tunnel or remote UI
-(DECISIONS D15). SAM base on a 15 GB T4 is unverified: the notebook's last cell lists what to try if it
-runs out of memory. The same command works anywhere:
+From the command line, without the web app:
 
 ```bash
-python -m app.cli doctor                                   # what this machine can run
-python -m app.cli separate song.mp3 --ukulele --split --mp3 --zip
-python -m app.cli separate --profile colab songs/*         # Colab settings (config.colab.toml)
+python -m app.cli doctor                         # what this machine can run
+python -m app.cli separate song.mp3 --mp3 --zip  # stems in results/<song>/
 ```
 
 ## The web app
@@ -68,32 +40,37 @@ Needs Node 22+ for the frontend (`brew install node`).
 ```bash
 make setup frontend-setup   # Python deps + frontend deps (npm ci), once
 make dev-fake     # http://127.0.0.1:5173 with stand-in models (no downloads or GPU): try the app
-make dev          # the same with the real models (make fetch-models first)
+make dev          # the same with the real guitar model (make fetch-models first)
 make frontend-build         # or: build once, then `make api` + `make worker` serve it on :8000
 ```
 
-Upload a song (or import a Colab result zip), watch the progress, then practise in the player:
+Upload a song, watch the progress, then practise in the player:
 
-- **Solo (S) / mute (M) / volume** per stem; the "rest of the mix" is your backing track.
-- **Speed** 50–100 % without changing pitch (presets 50/70/85/100 %).
-- **A–B loop:** drag across the top waveform; drag or resize the shaded region; `L` toggles it and `Esc` clears it.
-- **Seek** by clicking any waveform; `Space` plays/pauses and `←`/`→` jump 5 s.
+- **Guitar: On / Off / Only** (`G` cycles): the full song, play along without the guitar, or the guitar alone.
+  Each stem also has a volume slider.
+- **Speed** 50–100 % without changing pitch (presets 50/70/85/100 %; `-`/`+` step 5 %).
+- **A–B loop:** `A` and `B` (or "Set start" / "Set end") at the playhead, or drag across any waveform. `R` restarts it,
+  `L` toggles it, `Esc` clears it and `U` brings
+  back the last one. Seeking outside the loop switches it off.
+- **Seek** by clicking any waveform; `Space` plays/pauses and `←`/`→` jump 5 s. `Space` still works after a click;
+  on a button reached with `Tab` it presses the button.
 - **Download** each stem as WAV or MP3, or everything as a zip. Your speed, mix and loop are remembered per song.
 
 The API queues jobs in SQLite (`data/jobs.sqlite3`); the worker process runs the models one job at a
-time and writes `data/jobs/<id>/`. Jobs and their files are deleted 24 h after they finish
-(`[jobs] ttl_hours`). No accounts: it binds to 127.0.0.1.
+time and writes `data/jobs/<id>/`. Songs are kept until you delete them
+(set `[jobs] ttl_hours` to delete them after that many hours instead). No accounts: it binds to 127.0.0.1.
 
 | Endpoint | What it does |
 |---|---|
-| `POST /api/jobs` | multipart `file` (MP3/WAV/FLAC/M4A, ≤ 100 MB, ≤ 10 min) + `guitar` `ukulele` `split` `hq` `preclean` (true/false; omitted = config default) → 201 job |
-| `POST /api/jobs/import` | multipart `file` = a `gi separate --zip` result (e.g. from Colab) → 201 job, already done |
+| `POST /api/jobs` | multipart `file` (MP3/WAV/FLAC/M4A, ≤ 100 MB, ≤ 10 min) → 201 job |
+| `POST /api/jobs/import` | multipart `file` = a `gi separate --zip` result → 201 job, already done |
 | `GET /api/jobs`, `GET /api/jobs/{id}` | job status, progress, and once done: stem URLs and download URLs |
 | `GET /api/jobs/{id}/events` | Server-Sent Events: `progress`, then `done` / `error` / `cancelled` |
 | `GET /api/jobs/{id}/stems/{stem}.wav` / `.mp3` / `.peaks.json` | stems (Range requests work) and waveform peaks |
 | `GET /api/jobs/{id}/download.zip?format=wav\|mp3` | all stems + `job.json` |
 | `POST /api/jobs/{id}/cancel`, `DELETE /api/jobs/{id}` | cancel; delete job and files (409 while running) |
-| `GET /api/models` | which options work here (SAM status and why not), defaults, limits |
+| `POST /api/jobs/{id}/retry` | queue a failed or cancelled job again, without re-uploading |
+| `GET /api/models` | what this install can do, defaults, limits |
 
 Errors look like `{"detail": {"code": "too_long", "message": "..."}}`. Codes: `too_large` (413),
 `unsupported` (415), `too_long` / `no_audio` / `corrupt` / `bad_options` / `sam_unavailable` /
@@ -102,61 +79,40 @@ Errors look like `{"detail": {"code": "too_long", "message": "..."}}`. Codes: `t
 Example:
 
 ```bash
-curl -F file=@song.mp3 -F ukulele=true http://127.0.0.1:8000/api/jobs     # -> {"id": "...", ...}
+curl -F file=@song.mp3 http://127.0.0.1:8000/api/jobs     # -> {"id": "...", ...}
 curl -N http://127.0.0.1:8000/api/jobs/<id>/events                        # live progress
 curl -OJ "http://127.0.0.1:8000/api/jobs/<id>/download.zip?format=mp3"
-curl -F file=@results/My_Song.zip http://127.0.0.1:8000/api/jobs/import   # a Colab result
+curl -F file=@results/My_Song.zip http://127.0.0.1:8000/api/jobs/import   # a `gi separate --zip` result
 ```
 
 Tests: `make check` (ruff, pytest, tsc, Vitest) and `make e2e` (Playwright, full stack with stand-in
 models; run `cd frontend && npx playwright install chromium` once first).
 
-## Evaluating the models (M3)
-
-Measures how close each setting gets to the true stems, so the defaults in `config.toml` come from
-numbers. It compares RoFormer and Demucs, the HQ blend of the two, vocal pre-clean, the acoustic/electric
-split (prompted for electric or for acoustic), and where to look for ukulele.
-
-1. **Get reference stems.** Use one or both:
-   - [MoisesDB](https://music.ai/research/) (multitracks with guitar labelled acoustic/electric;
-     CC BY-NC-SA, non-commercial).
-   - Songs you record as separate parts: `eval/testset/README.md` explains how. This is the only source
-     of ukulele ground truth.
-2. **Make an eval set** (small FLAC folders, 44.1 kHz, `track.json` per song):
-   ```bash
-   uv run python -m app.evaluation prepare moisesdb ~/moisesdb --list          # candidate songs
-   make eval-prepare SOURCE=moisesdb SRC=~/moisesdb SET=eval/sets/moisesdb10 ARGS="--limit 10 --excerpt 60"
-   make eval-prepare SOURCE=mine SRC=eval/testset SET=eval/sets/mine
-   ```
-3. **Run it.**
-   - On the Mac: `make eval SET=eval/sets/moisesdb10 SYSTEMS=local` (RoFormer, Demucs, pre-clean and the
-     HQ grid).
-   - On Colab (SAM): upload the set folder to Drive and run step 12 of the notebook.
-   - Runs are resumable: run the same command again after an interruption.
-4. **Read `eval/out/<set>/report.md`.** It starts with recommendations, followed by per-target tables
-   (SDR / SI-SDR / segment SDR / improvement over the raw mix / leakage), the HQ verdict with the
-   `config.toml` lines to apply, run time and memory, and per-song scores. To combine runs from several
-   machines into one report: `make eval-report OUT="eval/out/a eval/out/b" ARGS="--dest eval/out/all"`.
-
-`make eval-fake` runs the whole chain on synthetic stems with stand-in models (a plumbing check: the
-numbers mean nothing). Systems: `uv run python -m app.evaluation run --help`.
-
-## M0: the spike
-
-Put 3 test songs in `spike/songs/`: (1) a band mix with electric and acoustic guitar, (2) an
-acoustic singer-songwriter track, (3) a ukulele-led song.
+## Docker (Ubuntu, or Windows with WSL2)
 
 ```bash
-make spike-fake                                  # plumbing check with stand-in models (no weights)
-make spike RUNS=local                            # RoFormer, Demucs, vocal pre-clean, HQ ensemble
-make spike RUNS=sam SAM_BACKEND=mlx              # SAM on the Mac (experimental)
-make spike RUNS=sam                              # SAM via the GPU service
-uv run python spike/run_models.py --list         # every run and what it answers
+make docker-up     # build, download the model (45 MB, once), start; http://127.0.0.1:8000
+make docker-down   # stop; songs and the model stay in Docker volumes
+GI_FAKE=1 docker compose up -d --build   # try it with stand-in models
 ```
 
-Results go to `spike/out/<song>/<run>/*.wav` (listen to them), `result.json` per run, and
-`spike/out/summary.md` (RTF, peak RSS/MPS/CUDA memory, notes). Copy the answers into the
-"M0 results" table in MODELS.md.
+One image (about 2.5 GB on disk) runs as two services, `api` (also serves the frontend) and `worker`. Weights are
+in a volume, not in the image. Settings: `GI_PORT` (default 8000), `GI_WORKER_MEMORY` (default `7g`).
+
+- **The containers run the model on the CPU.** On a Mac, use `make dev`: containers can't use the Apple GPU.
+- NVIDIA GPU (not tested yet): `docker compose -f compose.yaml -f compose.gpu.yaml up --build -d`.
+
+## Memory
+
+The Mac's GPU shares its RAM, so `config.toml` caps what the app may take: `[memory] mps_limit_gb = 7.0`. If a job needs
+more, it fails with "ran out of memory" instead of slowing the Mac.
+
+## Parked experiments
+
+Ukulele, the acoustic/electric split, HQ, vocal pre-clean and SAM Audio were tried and rejected by ear
+([DECISIONS.md](docs/DECISIONS.md) D42). The code is still here, off by default: `--profile experimental` turns it on.
+So are the tools around it: `notebooks/colab.ipynb`, `backend/gpu_service/`, the M0 spike (`make spike`) and the M3
+evaluation (`make eval`, `eval/testset/README.md`). Most need an NVIDIA GPU; don't run them on a 16 GB Mac.
 
 ## Layout
 
@@ -175,6 +131,7 @@ backend/app/worker.py    job worker + TTL sweeper;  scripts/dev.py runs API + wo
 backend/app/evaluation   M3: eval sets (MoisesDB / your stems), systems, metrics, HQ grid, report
 eval/                    testset/README.md; eval/sets and eval/out are git-ignored
 frontend/                React app: pages/ (upload, job), components/ (player), audio/engine.ts (playback)
+config.experimental.toml  profile that turns the parked features on
 config.colab.toml        profile for Colab's free T4 (merged over config.toml)
 notebooks/colab.ipynb    Colab notebook (generated by scripts/make_colab_notebook.py)
 requirements/            sam-cuda.txt: pinned SAM Audio install for CUDA machines

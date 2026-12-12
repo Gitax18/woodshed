@@ -5,12 +5,13 @@ with README.md.
 
 ## What this is
 
-A web app that isolates **guitar** (all guitars, optionally split into acoustic and electric) and
-**ukulele** stems from songs, plus a "rest of the mix" backing track, for practice. It has a Python
-backend (FastAPI API + a job worker, M1) and a small React frontend with a practice player (M2).
-Models: becruily Mel-Band RoFormer guitar (primary), Demucs htdemucs_6s (baseline), Meta SAM Audio
-(ukulele and the acoustic/electric split, text-prompted, CUDA), and Kim's vocal RoFormer (optional
-pre-clean).
+A web app that isolates the **guitar** from songs, plus a "rest of the mix" backing track, for practice. It has a
+Python backend (FastAPI API + a job worker, M1) and a small React frontend with a practice player (M2).
+One model: becruily's Mel-Band RoFormer guitar model, on the Mac's GPU (MPS).
+
+**It is guitar only** (`[pipeline] guitar_only = true`, DECISIONS D42). Ukulele, the acoustic/electric split, HQ, vocal
+pre-clean and SAM Audio were rejected by the user's ear. Their code (and the Colab notebook, GPU service, spike and
+eval) is **parked**: kept and tested, off unless `--profile experimental`. Don't work on it or suggest it unless asked.
 
 ## Read before working
 
@@ -29,7 +30,7 @@ make dev            # the same with real models;  make api / make worker run one
 make check          # ruff + pytest + tsc + Vitest;  make e2e: Playwright full-stack smoke test (fake models)
 make test           # pytest (all); `make test-fast` skips @slow (random-weight msst models)
 make lint           # ruff
-make fetch-models   # download weights to models/ (git-ignored), record SHA-256
+make fetch-models   # download the guitar model to models/ (git-ignored), record SHA-256 (script --all: parked ones too)
 make spike-fake     # M0 spike with stand-in models (no weights)
 make eval-fake      # M3 chain on synthetic stems + stand-in models -> eval/out/fake/report.md
 make eval-prepare SOURCE=moisesdb|mine SRC=<folder> SET=eval/sets/<name>   # = python -m app.evaluation prepare
@@ -38,13 +39,13 @@ make eval-report OUT="eval/out/a eval/out/b"                                # me
 make spike RUNS=local|sam|all [SAM_BACKEND=remote|mlx|torch|none]
 uv run python spike/run_models.py --list
 make doctor         # = python -m app.cli doctor: GPU, RAM, packages, weights, HF token
-make separate SONGS=song.mp3 ARGS="--ukulele --split --mp3 --zip"   # = python -m app.cli separate
+make separate SONGS=song.mp3 ARGS="--mp3 --zip"   # = python -m app.cli separate
 make colab-notebook # regenerate notebooks/colab.ipynb from scripts/make_colab_notebook.py
 make gpu-serve      # SAM HTTP service on a CUDA box;  make modal-deploy  # same on Modal (optional, paid)
 ```
 
-**Google Colab (free T4) is where the models run first** (DECISIONS D15): `notebooks/colab.ipynb`
-installs the package, fetches weights and calls `app.cli` / the spike with `GI_PROFILE=colab`.
+**The guitar model runs on the Mac** (DECISIONS D43) with `[memory] mps_limit_gb`. Never run the parked models there:
+one took the user's RAM to 95 %. Parked commands: `make spike*`, `eval*`, `colab-notebook`, `gpu-serve`, `modal-deploy`.
 
 There's no Docker in dev: Docker on macOS can't use MPS. `PYTORCH_ENABLE_MPS_FALLBACK=1` is
 exported by the Makefile.
@@ -53,6 +54,7 @@ exported by the Makefile.
 
 ```
 config.toml                 model registry ([models.*], kind = msst|sam|ensemble|fake) + [pipeline] defaults
+config.experimental.toml    profile that turns the parked features on (guitar_only = false); tests use it
 config.colab.toml           profile overlay for Colab's free T4 (deep-merged over config.toml)
 backend/app/config.py       load_config(path, profile): overlay merge, ${VAR:-default} expansion, relative paths
 backend/app/cli.py          `gi separate` (stems + job.json + zip), `gi doctor`, `gi serve`, `gi worker`
@@ -78,16 +80,16 @@ docs/                       PLAN.md, STATUS.md, DECISIONS.md
 scripts/dev.py              make dev: API (uvicorn --reload) + worker + Vite (proxies /api)
 frontend/src/api.ts         typed API client (mirrors backend/app/api/common.py job_view)
 frontend/src/audio/         engine.ts (StemEngine: playback, gains, loop, drift correction), peaks.ts
-frontend/src/components/    Player, Transport, StemTrack, Waveform (wavesurfer wrapper)
-frontend/src/pages/         UploadPage, JobPage;  hooks/useJob.ts (GET + SSE)
+frontend/src/components/    Player, Transport, StemTrack, Waveform (wavesurfer wrapper), AddSong, Notices
+frontend/src/ui/            brand (mark), icons, finishes (song colours), Thumb; look: DESIGN.md
+frontend/src/pages/         LibraryPage, AddPage, JobPage, HelpPage;  hooks/useJob.ts (GET + SSE)
 frontend/e2e/               Playwright smoke test (playwright.config.ts starts dev.py --fake on :8799)
+Dockerfile, compose*.yaml   deployment image, CPU or CUDA (D44); weights are never baked into it
 backend/app/evaluation/     M3: sets.py (prepare MoisesDB / your stems -> eval set; load), systems.py (presets run
                             through run_pipeline), metrics.py (SDR, SI-SDR, segment SDR, leakage), hq.py (weight
                             grid, leave-one-out, verdict), runner.py (resumable JSONL), report.py, synthetic.py
 eval/testset/README.md      how to record your own stems; eval/testset/*/, eval/sets/, eval/out/ are git-ignored
 ```
-
-Planned (not created yet): `Dockerfile` (M4).
 
 ## Invariants: don't break these
 
@@ -97,6 +99,9 @@ Planned (not created yet): `Dockerfile` (M4).
   idempotent and also happens lazily.
 - **Partition identity:** the pipeline's stems add back up to the mix exactly (`guitar + ukulele + rest == mix`,
   `electric_guitar + acoustic_guitar == guitar`). Tests check this for every option combination.
+- **Guitar only:** `PipelineOptions.validate()` is the one place that refuses parked options. The `cfg` test fixture is
+  the experimental profile; `test_guitar_only.py` tests the default config.
+- **Memory on the Mac:** `msst.py` slices RoFormer's attention on MPS and caps GPU memory (D43). Don't remove either.
 - **Heavy imports are deferred** (torch, msst, sam_audio, mlx). They live inside `load()` or the functions
   that need them, so `app.*` imports cheaply and the GPU image only needs numpy, soxr and fastapi.
 - **SAM**: mono 48 kHz internally. The default `output_mode = "mask"` applies SAM's estimate as a soft
@@ -140,11 +145,6 @@ Planned (not created yet): `Dockerfile` (M4).
 
 ## Environment notes
 
-- Target dev machine: MacBook Air M5, 16 GB, no CUDA. msst uses MPS automatically.
-  SAM Audio needs CUDA (Colab's free T4 via the notebook; or a paid GPU via `backend/gpu_service`) or the
-  experimental MLX backend.
-- `facebook/sam-audio-base` is gated on Hugging Face: request access, then run `hf auth login`.
-- Colab free tier: usually a T4 (15 GB VRAM, compute 7.5, no native bf16), about 12 GB RAM, no GPU
-  guarantee, sessions end without warning. SAM base may not fit: see `config.colab.toml` and MODELS.md.
-- The cloud container this repo was written in had no GPU and no access to Hugging Face, the Demucs
-  host or Colab, so nothing model-related has run yet.
+- Target machine: MacBook Air M5, 16 GB, no CUDA. msst uses MPS automatically.
+- Parked: SAM needs CUDA; `facebook/sam-audio-*` is gated on Hugging Face; Colab's and Kaggle's T4 findings are in MODELS.md.
+- The code was first written in a cloud container without a GPU. What has really run since is in STATUS.md.

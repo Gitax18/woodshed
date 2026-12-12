@@ -27,6 +27,9 @@ UKULELE_SOURCES = ("guitar_family", "other")
 HQ_OFF_REASON = ("HQ mode is off: [pipeline] hq_model is empty in config.toml, because the evaluation found "
                  "it doesn't beat the single guitar model (docs/DECISIONS.md)")
 
+GUITAR_ONLY_REASON = ("The app is guitar only: it makes the guitar and the rest of the mix. Ukulele, split, HQ and vocal "
+                      "pre-clean are parked (docs/DECISIONS.md D42); `--profile experimental` turns them on.")
+
 ProgressCallback = Callable[[float, str], None]  # (overall fraction 0..1, current stage name)
 
 
@@ -44,6 +47,7 @@ class PipelineOptions:
     ukulele_source: str = "guitar_family"
     split_prompt: str = ELECTRIC
     unload_between_stages: bool = True
+    guitar_only: bool = False   # [pipeline] guitar_only: refuse the parked options
 
     @classmethod
     def from_config(cls, cfg: AppConfig, **choices: Any) -> PipelineOptions:
@@ -52,6 +56,8 @@ class PipelineOptions:
         return cls(**{**defaults, **{k: v for k, v in choices.items() if v is not None}})
 
     def validate(self) -> None:
+        if self.guitar_only and (self.ukulele or self.split or self.hq or self.preclean):
+            raise ValueError(GUITAR_ONLY_REASON)
         if not (self.guitar or self.ukulele):
             raise ValueError("choose at least one target: guitar or ukulele")
         if self.hq and not self.hq_model:

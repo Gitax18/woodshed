@@ -1,31 +1,48 @@
-import { Link, Route, Routes } from 'react-router'
+import { Link, NavLink, Route, Routes } from 'react-router'
+import { AddPage } from './pages/AddPage'
+import { HelpPage } from './pages/HelpPage'
 import { JobPage } from './pages/JobPage'
-import { UploadPage } from './pages/UploadPage'
+import { LibraryPage } from './pages/LibraryPage'
+import { Mark } from './ui/brand'
+import { PlusIcon } from './ui/icons'
 
 export function App() {
   return (
-    <div className="app">
+    <>
       <header className="topbar">
-        <Link to="/" className="brand">
-          <img src="/favicon.svg" alt="" width={24} height={24} />
-          Guitar Isolator
-        </Link>
-        <span className="tagline">guitar &amp; ukulele stems to practise with</span>
+        <div className="wrap">
+          <Link to="/" className="brand">
+            <Mark />
+            <span>Woodshed</span>
+          </Link>
+          <nav aria-label="Main">
+            <NavLink to="/" end>
+              Songs
+            </NavLink>
+            <NavLink to="/help">Help</NavLink>
+          </nav>
+          <Link to="/add" className="add-link">
+            <PlusIcon />
+            Add a song
+          </Link>
+        </div>
       </header>
-      <main>
+      <main className="wrap">
         <Routes>
-          <Route path="/" element={<UploadPage />} />
+          <Route path="/" element={<LibraryPage />} />
+          <Route path="/add" element={<AddPage />} />
+          <Route path="/help" element={<HelpPage />} />
           <Route path="/jobs/:id" element={<JobPage />} />
           <Route
             path="*"
             element={
-              <p>
-                Page not found. <Link to="/">Back to the start</Link>
+              <p className="page">
+                Page not found. <Link to="/">Back to your songs</Link>
               </p>
             }
           />
         </Routes>
       </main>
-    </div>
+    </>
   )
 }

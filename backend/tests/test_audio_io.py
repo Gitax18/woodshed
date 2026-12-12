@@ -48,7 +48,8 @@ def test_rejects_too_large(tmp_path):
 
 
 def test_rejects_unsupported_codec(tmp_path):
-    path = ffmpeg_tone(tmp_path / "tone.ogg", 1.0, ["-c:a", "libvorbis"])
+    # ffmpeg's built-in encoder: Homebrew's ffmpeg is built without libvorbis
+    path = ffmpeg_tone(tmp_path / "tone.ogg", 1.0, ["-c:a", "vorbis", "-strict", "experimental"])
     with pytest.raises(AudioValidationError) as err:
         validate(path, max_duration_s=600, max_bytes=100 * MB)
     assert err.value.code == "unsupported"

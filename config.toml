@@ -18,10 +18,9 @@ kind = "msst"
 model_type = "mel_band_roformer"
 config = "models/becruily_guitar/config_guitar_becruily.yaml"
 checkpoint = "models/becruily_guitar/becruily_guitar.ckpt"
-stems = { guitar = "guitar" }
+stems = { Guitar = "guitar" }  # this model capitalises its stem names
 device = "auto"              # auto = cuda > mps > cpu; or "cpu"
-# Filenames come from a public mirror (xavriley/source_separation_mirror); if the original repo
-# uses different names, `make fetch-models` prints the repo's file list so you can fix them here.
+# Filenames confirmed against the Hugging Face repo on 2026-12-11.
 files = [
   { url = "hf://becruily/mel-band-roformer-guitar/config_guitar_becruily.yaml", path = "models/becruily_guitar/config_guitar_becruily.yaml" },
   { url = "hf://becruily/mel-band-roformer-guitar/becruily_guitar.ckpt", path = "models/becruily_guitar/becruily_guitar.ckpt" },
@@ -94,7 +93,14 @@ kind = "fake"
 bands = { ukulele = [250.0, 2000.0], electric_guitar = [1000.0, 6000.0], acoustic_guitar = [80.0, 1000.0], guitar = [80.0, 5000.0] }
 
 # ---------------------------------------------------------------------------------------------
+[memory]
+mps_limit_gb = 7.0           # most GPU memory one process may take on an Apple GPU (it shares the Mac's RAM).
+                             # Past it, the job fails with an error instead of slowing the Mac. 0 = no limit
+
+# ---------------------------------------------------------------------------------------------
 [pipeline]
+guitar_only = true               # the app makes two stems: guitar and the rest of the mix. Everything else below
+                                 # (HQ, pre-clean, SAM) is parked: `--profile experimental` turns it on (DECISIONS D42)
 guitar_model = "roformer_guitar_becruily"
 hq_model = "hq_guitar"           # "" turns HQ mode off (what an M3 "drop HQ" verdict sets)
 preclean_model = "vocals_kj"
@@ -105,7 +111,7 @@ split_prompt = "electric_guitar"   # SAM extracts this; the remainder of the gui
 unload_between_stages = true
 
 [jobs]
-ttl_hours = 24               # finished jobs (and their files) are deleted this long after they end
+ttl_hours = 0                # 0: songs are kept until you delete them; else deleted this long after they end
 sweep_interval_s = 600       # how often the worker looks for expired jobs
 progress_interval_s = 0.5    # the worker writes progress at most this often
 max_import_mb = 2048         # largest Colab result zip accepted by POST /api/jobs/import

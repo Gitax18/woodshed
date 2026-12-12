@@ -1,0 +1,46 @@
+# The web app in containers: `make docker-up`, then http://127.0.0.1:8000
+# GI_FAKE=1 runs it with stand-in models (no weights needed).
+
+x-app: &app
+  image: guitar-isolator:latest
+  build: .
+  init: true
+  environment:
+    GI_FAKE: ${GI_FAKE:-}
+
+services:
+  api:
+    <<: *app
+    ports:
+      - "127.0.0.1:${GI_PORT:-8000}:8000"   # this machine only: the app has no accounts
+    volumes:
+      - data:/app/data
+      - models:/app/models:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      start_interval: 1s
+    restart: unless-stopped
+
+  worker:   # run exactly one: on start it takes over jobs left "running"
+    <<: *app
+    command: ["python", "-m", "app.cli", "worker"]
+    volumes:
+      - data:/app/data
+      - models:/app/models:ro
+    mem_limit: ${GI_WORKER_MEMORY:-7g}
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  fetch-models:   # one-off: downloads the guitar model (45 MB) into the models volume
+    <<: *app
+    profiles: [setup]
+    command: ["python", "scripts/fetch_models.py"]
+    volumes:
+      - models:/app/models
+
+volumes:
+  data:
+  models:

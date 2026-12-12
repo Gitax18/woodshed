@@ -12,7 +12,8 @@ SR = 44100
 
 @pytest.fixture(scope="session")
 def cfg():
-    return load_config()
+    """The config with the parked features on, so their code stays tested. test_guitar_only.py tests the default."""
+    return load_config(profile="experimental")
 
 
 def make_mix(seconds: float = 6.0, sr: int = SR, seed: int = 0) -> np.ndarray:

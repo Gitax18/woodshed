@@ -17,24 +17,26 @@ interface Props {
   loop?: Loop | null
   loopOn?: boolean
   onLoopChange?: (loop: Loop) => void
+  mark?: number | null
 }
 
-function cssVar(name: string, fallback: string): string {
-  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+/** Read from the waveform's own element: a song page overrides the colours with its finish. */
+function cssVar(el: Element | null, name: string, fallback: string): string {
+  const v = getComputedStyle(el ?? document.documentElement).getPropertyValue(name).trim()
   return v || fallback
 }
 
 const LOOP_ID = 'ab-loop'
 type Regions = ReturnType<typeof RegionsPlugin.create>
 
-function drawLoop(plugin: Regions | null, loop: Loop | null, loopOn: boolean, drawing: { current: boolean }) {
+function drawLoop(el: Element | null, plugin: Regions | null, loop: Loop | null, loopOn: boolean, drawing: { current: boolean }) {
   if (!plugin) return
   const current = plugin.getRegions()[0]
   if (!loop) {
     plugin.clearRegions()
     return
   }
-  const color = loopOn ? cssVar('--loop', 'rgba(31,111,235,0.18)') : cssVar('--loop-off', 'rgba(128,128,128,0.15)')
+  const color = loopOn ? cssVar(el, '--loop', 'rgba(31,111,235,0.18)') : cssVar(el, '--loop-off', 'rgba(128,128,128,0.15)')
   if (current && Math.abs(current.start - loop.a) < 0.01 && Math.abs(current.end - loop.b) < 0.01) {
     current.setOptions({ color })
     return
@@ -48,7 +50,7 @@ function drawLoop(plugin: Regions | null, loop: Loop | null, loopOn: boolean, dr
   }
 }
 
-export function Waveform({ peaks, duration, media, height = 56, label, muted, onSeek, loop, loopOn, onLoopChange }: Props) {
+export function Waveform({ peaks, duration, media, height = 56, label, muted, onSeek, loop, loopOn, onLoopChange, mark }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const ws = useRef<WaveSurfer | null>(null)
   const regions = useRef<Regions | null>(null)
@@ -71,10 +73,10 @@ export function Waveform({ peaks, duration, media, height = 56, label, muted, on
       peaks: [peaks],
       duration,
       height,
-      waveColor: cssVar('--wave', '#8a94a6'),
-      progressColor: cssVar('--wave-progress', '#1f6feb'),
-      cursorColor: cssVar('--cursor', '#d1242f'),
-      cursorWidth: 2,
+      waveColor: cssVar(container.current, '--wave', '#8a94a6'),
+      progressColor: cssVar(container.current, '--wave-progress', '#1f6feb'),
+      cursorColor: cssVar(container.current, '--cursor', '#d1242f'),
+      cursorWidth: 3,
       barWidth: 2,
       barGap: 1,
       barRadius: 2,
@@ -89,7 +91,7 @@ export function Waveform({ peaks, duration, media, height = 56, label, muted, on
     if (withLoop) {
       const plugin = instance.registerPlugin(RegionsPlugin.create())
       regions.current = plugin
-      offDrag = plugin.enableDragSelection({ color: cssVar('--loop', 'rgba(31,111,235,0.18)'), id: LOOP_ID })
+      offDrag = plugin.enableDragSelection({ color: cssVar(container.current, '--loop', 'rgba(31,111,235,0.18)'), id: LOOP_ID })
       const report = (r: Region) => {
         if (!drawing.current) onLoopRef.current?.({ a: r.start, b: r.end })
       }
@@ -99,7 +101,7 @@ export function Waveform({ peaks, duration, media, height = 56, label, muted, on
         report(r)
       })
       plugin.on('region-updated', report)
-      drawLoop(plugin, loopRef.current, loopOnRef.current, drawing)
+      drawLoop(container.current, plugin, loopRef.current, loopOnRef.current, drawing)
     }
     return () => {
       offInteract()
@@ -111,18 +113,25 @@ export function Waveform({ peaks, duration, media, height = 56, label, muted, on
   }, [peaks, duration, media, height, withLoop])
 
   // keep the drawn loop region in step with the engine (loop set from the keyboard, cleared, restored)
-  useEffect(() => drawLoop(regions.current, loop ?? null, !!loopOn, drawing), [loop, loopOn])
+  useEffect(() => drawLoop(container.current, regions.current, loop ?? null, !!loopOn, drawing), [loop, loopOn])
 
   return (
-    <div
-      ref={container}
-      className={muted ? 'waveform waveform-muted' : 'waveform'}
-      role="slider"
-      aria-label={`${label} waveform: click to seek`}
-      aria-valuemin={0}
-      aria-valuemax={Math.round(duration)}
-      aria-valuenow={Math.round(media.currentTime)}
-      tabIndex={-1}
-    />
+    <div className="wave-wrap">
+      <div
+        ref={container}
+        className={muted ? 'waveform waveform-muted' : 'waveform'}
+        role="slider"
+        aria-label={`${label} waveform: click to seek`}
+        aria-valuemin={0}
+        aria-valuemax={Math.round(duration)}
+        aria-valuenow={Math.round(media.currentTime)}
+        tabIndex={-1}
+      />
+      {mark != null && duration > 0 && (
+        <span className="mark" style={{ left: `${(mark / duration) * 100}%` }} aria-hidden="true">
+          A
+        </span>
+      )}
+    </div>
   )
 }

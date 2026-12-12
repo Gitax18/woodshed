@@ -1,0 +1,289 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-12T15:52:37+00:00",
+  "title": "Design System: Woodshed",
+  "extensions": {
+    "colorMeta": {
+      "bar": {
+        "role": "neutral",
+        "displayName": "Bar",
+        "canonical": "#1d5c99",
+        "tonalRamp": [
+          "#091c2e",
+          "#103354",
+          "#174a7a",
+          "#1d5c99",
+          "#5685b2",
+          "#8eaecc",
+          "#c0d1e2",
+          "#e8eff5"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "#f3f4f2",
+        "tonalRamp": [
+          "#494949",
+          "#868685",
+          "#c2c3c2",
+          "#f3f4f2",
+          "#f6f7f5",
+          "#f9faf8",
+          "#fcfcfb",
+          "#fefefe"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#4d4d4d",
+          "#8c8c8c",
+          "#cccccc",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Text",
+        "canonical": "#15181b",
+        "tonalRamp": [
+          "#060708",
+          "#0c0d0f",
+          "#111316",
+          "#15181b",
+          "#505254",
+          "#8a8c8d",
+          "#bdbebf",
+          "#e8e8e8"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#555e66",
+        "tonalRamp": [
+          "#1a1c1f",
+          "#2f3438",
+          "#444b52",
+          "#555e66",
+          "#80868c",
+          "#aaaeb2",
+          "#cfd2d4",
+          "#eeeff0"
+        ]
+      },
+      "control-border": {
+        "role": "neutral",
+        "displayName": "Control Border",
+        "canonical": "#868e93",
+        "tonalRamp": [
+          "#282b2c",
+          "#4a4e51",
+          "#6b7276",
+          "#868e93",
+          "#a4aaae",
+          "#c2c6c9",
+          "#dddfe1",
+          "#f3f4f4"
+        ]
+      },
+      "danger": {
+        "role": "neutral",
+        "displayName": "Danger",
+        "canonical": "#b3261e",
+        "tonalRamp": [
+          "#360b09",
+          "#621510",
+          "#8f1e18",
+          "#b3261e",
+          "#c65c56",
+          "#d9928e",
+          "#eac2c0",
+          "#f7e9e8"
+        ]
+      },
+      "lake-blue": {
+        "role": "finish",
+        "displayName": "Lake Blue",
+        "canonical": "#2670a8",
+        "tonalRamp": [
+          "#0b2232",
+          "#153e5c",
+          "#1e5a86",
+          "#2670a8",
+          "#5c94be",
+          "#92b8d4",
+          "#c2d7e7",
+          "#e9f1f6"
+        ]
+      },
+      "fiesta-red": {
+        "role": "finish",
+        "displayName": "Fiesta Red",
+        "canonical": "#c6372f",
+        "tonalRamp": [
+          "#3b110e",
+          "#6d1e1a",
+          "#9e2c26",
+          "#c6372f",
+          "#d46963",
+          "#e29b97",
+          "#efc7c5",
+          "#f9ebea"
+        ]
+      },
+      "surf-green": {
+        "role": "finish",
+        "displayName": "Surf Green",
+        "canonical": "#9ed3b6",
+        "tonalRamp": [
+          "#2f3f37",
+          "#577464",
+          "#7ea992",
+          "#9ed3b6",
+          "#b6dec8",
+          "#cee9da",
+          "#e4f3eb",
+          "#f5fbf8"
+        ]
+      },
+      "shoreline-gold": {
+        "role": "finish",
+        "displayName": "Shoreline Gold",
+        "canonical": "#c4a768",
+        "tonalRamp": [
+          "#3b321f",
+          "#6c5c39",
+          "#9d8653",
+          "#c4a768",
+          "#d3bd8e",
+          "#e2d3b4",
+          "#eee6d5",
+          "#f9f6f0"
+        ]
+      },
+      "sonic-blue": {
+        "role": "finish",
+        "displayName": "Sonic Blue",
+        "canonical": "#a9c9da",
+        "tonalRamp": [
+          "#333c41",
+          "#5d6f78",
+          "#87a1ae",
+          "#a9c9da",
+          "#bed6e3",
+          "#d4e4ec",
+          "#e7f0f5",
+          "#f6fafb"
+        ]
+      },
+      "burgundy-mist": {
+        "role": "finish",
+        "displayName": "Burgundy Mist",
+        "canonical": "#86415a",
+        "tonalRamp": [
+          "#28141b",
+          "#4a2432",
+          "#6b3448",
+          "#86415a",
+          "#a47083",
+          "#c2a0ac",
+          "#ddcad1",
+          "#f3ecee"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Song names on chips."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Everything else."
+      }
+    },
+    "shadows": [
+      {
+        "name": "soft",
+        "value": "0 1px 2px rgba(21,24,27,.05), 0 4px 16px rgba(21,24,27,.07)",
+        "purpose": "Panels and chips."
+      }
+    ],
+    "motion": [
+      {
+        "name": "lift",
+        "value": "transform .2s cubic-bezier(.16,1,.3,1)",
+        "purpose": "Chip hover."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow",
+        "value": "640px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Standard action.",
+      "html": "<button class=\"ds-btn\">Set start</button>",
+      "css": ".ds-btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid #868e93;background:#fff;color:#15181b;font-weight:500}.ds-btn:hover{background:#eceeec}.ds-btn:focus-visible{outline:3px solid #1d5c99;outline-offset:2px}"
+    },
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "description": "The main action on a page.",
+      "html": "<button class=\"ds-primary\">Separate</button>",
+      "css": ".ds-primary{min-height:44px;padding:0 24px;border-radius:8px;border:0;background:#1d5c99;color:#fff;font-weight:600}.ds-primary:hover{background:#1a4f82}.ds-primary:focus-visible{outline:3px solid #1d5c99;outline-offset:2px}"
+    },
+    {
+      "name": "Chip card",
+      "kind": "card",
+      "refersTo": "chip-card",
+      "description": "One song in the library.",
+      "html": "<div class=\"ds-chip\"><div class=\"ds-paint\"></div><div class=\"ds-info\"><b>Slow Tide</b><span>3:05</span></div></div>",
+      "css": ".ds-chip{width:300px;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 4px 16px rgba(21,24,27,.07)}.ds-paint{height:120px;background:#2670a8}.ds-info{display:flex;justify-content:space-between;padding:12px 20px}.ds-chip:hover{transform:translateY(-3px)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Factory colours",
+    "overview": "Every song is painted in a vintage guitar finish, as on a factory custom-colour chart, so you recognise it before you\nread it. The finishes are large flat fields; everything around them is plain and quiet. Modern and sleek type, no\ntexture, no imitation wood or metal.",
+    "keyCharacteristics": [
+      "One finish per song",
+      "Flat large colour fields",
+      "Plain controls"
+    ],
+    "rules": [
+      {
+        "name": "The One Finish Rule",
+        "body": "On a song page every live state takes that song's finish.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "**Do** keep finishes flat and large, and text on them in the finish's `on` colour.",
+      "**Do** say a state in words as well as colour.",
+      "**Do** keep controls 44px or larger."
+    ],
+    "donts": [
+      "**Don't** add gradients, textures or imitation materials.",
+      "**Don't** colour a control with a finish other than the open song's.",
+      "**Don't** load fonts or assets from another site: the app works offline."
+    ]
+  }
+}

@@ -7,6 +7,8 @@
 // element's playbackRate (inaudible with pitch preserved), large drift by a seek. wavesurfer only draws
 // (components/Waveform.tsx); it never plays anything itself.
 
+import { stemLabel } from '../api'
+
 export interface StemSource {
   name: string
   url: string
@@ -32,8 +34,15 @@ export interface EngineSnapshot {
   rate: number
   loop: Loop | null
   loopOn: boolean
+  mark: number | null // loop start set with "A", waiting for "B"
+  previous: Loop | null // the last loop that was cleared or replaced, so it can be restored
   mix: Record<string, StemMix>
 }
+
+/** The guitar switch: in the mix, out of it (play along), or on its own (learn by ear). */
+export type GuitarMode = 'on' | 'off' | 'only'
+export const GUITAR_MODES: readonly GuitarMode[] = ['on', 'off', 'only']
+const BACKING = 'rest' // every other stem belongs to the switch
 
 export interface DriftStats {
   maxMs: number
@@ -100,6 +109,14 @@ export function effectiveGain(mix: Record<string, StemMix>, name: string): numbe
   return clamp(m.volume, 0, 1)
 }
 
+/** The switch position a mix amounts to (mixes saved by older versions had solo and mute per stem). */
+export function guitarMode(mix: Record<string, StemMix>): GuitarMode {
+  const names = Object.keys(mix)
+  const audible = (n: string) => effectiveGain({ ...mix, [n]: { ...mix[n], volume: 1 } }, n) > 0
+  if (!names.some((n) => n !== BACKING && audible(n))) return 'off'
+  return mix[BACKING] && !audible(BACKING) ? 'only' : 'on'
+}
+
 export function setPreservesPitch(el: MediaLike): void {
   const e = el as MediaLike & { webkitPreservesPitch?: boolean; mozPreservesPitch?: boolean }
   e.preservesPitch = true
@@ -136,6 +153,8 @@ export class StemEngine {
     rate: 1,
     loop: null,
     loopOn: false,
+    mark: null,
+    previous: null,
     mix: {},
   }
   private readonly deps: Required<EngineDeps>
@@ -209,15 +228,22 @@ export class StemEngine {
     return this.play()
   }
 
+  /** Jumping outside the loop switches it off (it stays drawn), so the jump is never undone. */
   seek(seconds: number): void {
     const t = clamp(seconds, 0, Math.max(0, this.state.duration - 0.01))
+    const { loop, loopOn } = this.state
+    if (loopOn && loop && (t < loop.a - 0.05 || t >= loop.b)) this.update({ loopOn: false })
     this.alignAll(t)
     this.settle()
     this.update({ time: t })
   }
 
+  /** ±5 s stays inside an active loop: past either end means "from the top". */
   skip(delta: number): void {
-    this.seek(this.master.currentTime + delta)
+    let t = this.master.currentTime + delta
+    const { loop, loopOn } = this.state
+    if (loopOn && loop && (t < loop.a || t >= loop.b)) t = loop.a
+    this.seek(t)
   }
 
   setRate(rate: number): void {
@@ -237,9 +263,13 @@ export class StemEngine {
     this.applyGains()
   }
 
-  /** Solo exactly one stem, or clear all solos when `name` is null. */
-  soloOnly(name: string | null): void {
-    const mix = Object.fromEntries(Object.entries(this.state.mix).map(([k, m]) => [k, { ...m, solo: k === name }]))
+  setGuitar(mode: GuitarMode): void {
+    const mix = Object.fromEntries(
+      Object.entries(this.state.mix).map(([name, m]) => {
+        const guitar = name !== BACKING
+        return [name, { ...m, muted: mode === 'off' && guitar, solo: mode === 'only' && guitar }]
+      }),
+    )
     this.update({ mix })
     this.applyGains()
   }
@@ -254,7 +284,9 @@ export class StemEngine {
     const lo = clamp(Math.min(a, b), 0, this.state.duration || Infinity)
     const hi = clamp(Math.max(a, b), 0, this.state.duration || Infinity)
     if (hi - lo < MIN_LOOP_S) return
-    this.update({ loop: { a: lo, b: hi }, loopOn: on })
+    const old = this.state.loop
+    const replaced = old && (Math.abs(old.a - lo) > 0.01 || Math.abs(old.b - hi) > 0.01)
+    this.update({ loop: { a: lo, b: hi }, loopOn: on, mark: null, previous: replaced ? old : this.state.previous })
     if (on && this.state.playing) {
       const t = this.master.currentTime
       if (t < lo || t >= hi) this.seek(lo)
@@ -268,7 +300,34 @@ export class StemEngine {
   }
 
   clearLoop(): void {
-    this.update({ loop: null, loopOn: false })
+    this.update({ loop: null, loopOn: false, mark: null, previous: this.state.loop ?? this.state.previous })
+  }
+
+  restoreLoop(): void {
+    const { previous } = this.state
+    if (previous) this.setLoop(previous.a, previous.b, true)
+  }
+
+  /** Loop start at the playhead: moves an existing loop's A, else waits for B. */
+  markLoopStart(): void {
+    if (!this.state.ready) return
+    const t = this.master.currentTime
+    const { loop } = this.state
+    if (loop && loop.b - t >= MIN_LOOP_S) this.setLoop(t, loop.b)
+    else this.update({ loopOn: false, mark: t }) // past B: keep the old loop until B is set
+  }
+
+  /** Loop end at the playhead. A is the mark, else the current loop's A, else the start of the song. */
+  markLoopEnd(): void {
+    if (!this.state.ready) return
+    const t = this.master.currentTime
+    const a = this.state.mark ?? this.state.loop?.a ?? 0
+    if (t - a >= MIN_LOOP_S) this.setLoop(a, t)
+  }
+
+  /** Back to the start of the loop, or of the song. */
+  restart(): void {
+    this.seek(this.state.loop?.a ?? this.state.mark ?? 0)
   }
 
   stats(): DriftStats & { gains: Record<string, number>; rates: number[]; preservesPitch: boolean[] } {
@@ -314,7 +373,7 @@ export class StemEngine {
       this.checkReady()
     }
     const onMeta = () => this.checkReady()
-    const onError = () => this.update({ error: `Could not load the ${stem.name} stem.` })
+    const onError = () => this.update({ error: `Could not load “${stemLabel(stem.name)}”.` })
     const onEnded = () => {
       if (track === this.tracks[0]) this.handleEnd()
     }

@@ -37,7 +37,7 @@ export interface Job {
   created_at: string
   started_at: string | null
   finished_at: string | null
-  expires_at: string
+  expires_at: string | null // null: kept until deleted
   events_url: string
   stems: Stem[]
   downloads: { wav?: string; mp3?: string }
@@ -58,6 +58,7 @@ export interface OptionInfo {
 
 export interface ModelsInfo {
   fake: boolean
+  guitar_only: boolean // only guitar + rest of the mix: the other options are parked
   options: Record<OptionName, OptionInfo>
   defaults: Options
   sam: { backend: string; available: boolean; reason: string | null }
@@ -91,7 +92,7 @@ export function parseError(status: number, body: string): ApiError {
     return new ApiError(status, String(d.code ?? 'error'), String(d.message))
   }
   if (typeof detail === 'string') return new ApiError(status, 'error', detail)
-  if (status === 0) return new ApiError(0, 'network', 'Could not reach the server. Is `make dev` running?')
+  if (status === 0) return new ApiError(0, 'network', 'Could not reach Woodshed. Check that it is still running, then try again.')
   if (status === 413) return new ApiError(413, 'too_large', 'The file is too large.')
   return new ApiError(status, 'error', `The server answered HTTP ${status}.`)
 }
@@ -108,9 +109,10 @@ async function request<T>(method: string, url: string): Promise<T> {
 }
 
 export const getModels = () => request<ModelsInfo>('GET', '/api/models')
-export const listJobs = async () => (await request<{ jobs: Job[] }>('GET', '/api/jobs')).jobs
+export const listJobs = async () => (await request<{ jobs: Job[] }>('GET', '/api/jobs?limit=200')).jobs
 export const getJob = (id: string) => request<Job>('GET', `/api/jobs/${encodeURIComponent(id)}`)
 export const cancelJob = (id: string) => request<Job>('POST', `/api/jobs/${encodeURIComponent(id)}/cancel`)
+export const retryJob = (id: string) => request<Job>('POST', `/api/jobs/${encodeURIComponent(id)}/retry`)
 export const deleteJob = (id: string) => request<void>('DELETE', `/api/jobs/${encodeURIComponent(id)}`)
 
 export interface UploadHandle {
@@ -169,7 +171,7 @@ export const STEM_LABELS: Record<string, string> = {
 }
 
 export const STAGE_LABELS: Record<string, string> = {
-  '': 'Waiting for the worker',
+  '': 'Waiting to start',
   starting: 'Starting',
   decoding: 'Reading the file',
   vocal_removal: 'Removing vocals',

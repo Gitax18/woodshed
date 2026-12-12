@@ -2,4 +2,7 @@
 # Pinned to the commit this repo was written against (see docs/DECISIONS.md). Keep it in step with
 # SAM_AUDIO_COMMIT in backend/gpu_service/modal_app.py (a test checks this).
 # Install:  pip install -r requirements/sam-cuda.txt
+# Then, if xformers asks for mslk: PyPI's mslk is an empty 0.0.0 placeholder, so get the real one, matching torch
+# (1.1.0 for torch 2.11):  pip install --force-reinstall --no-deps mslk==1.1.0 --index-url https://download.pytorch.org/whl/cu130
+# Use a clean Python 3.12 environment: in Kaggle's own Python the install downgrades numpy and protobuf.
 sam_audio @ git+https://github.com/facebookresearch/sam-audio@bb4c6999d2677c7402360e426afc01ddfad6dce0

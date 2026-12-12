@@ -1,13 +1,14 @@
 # Project status
 
-Last updated: 2026-12-09. Update this file whenever a task is finished or a new one is found.
+Last updated: 2026-12-11. Update this file whenever a task is finished or a new one is found.
 
-**Current milestone: real model runs (M0 + the M3 evaluation runs), done by you on Colab and the Mac.**
-M1 (API + worker), M2 (React frontend + practice player) and the M3 evaluation tooling are code-complete
-and tested with stand-in models: 143 Python tests, 22 Vitest tests, 1 Playwright end-to-end test. M4
-(deployment) is the next thing to build. No real model has run yet:
-that happens on **Google Colab's free GPU** (`notebooks/colab.ipynb`, DECISIONS D15) and on the Mac.
-The app is fully usable with Colab results today: separate on Colab, import the zip, practise.
+**The project is guitar only (D42), and it runs on the Mac (D43).** Upload a song, get two stems: the guitar and
+the rest of the mix. One model: becruily's guitar RoFormer, which the user picked by ear on 2026-12-11. The web
+app (M1, M2) is built and tested. **Next: the user tries a full song in `make dev`.**
+
+Parked (code kept, off by default, `--profile experimental` turns it on): ukulele, the acoustic/electric split, HQ,
+vocal pre-clean, SAM Audio, Colab, Kaggle, the GPU service. The user rejected these by ear and called them a waste
+of time: don't work on them unless asked.
 
 Plan: [PLAN.md](PLAN.md) · Decisions and research findings: [DECISIONS.md](DECISIONS.md) ·
 Models: [../MODELS.md](../MODELS.md)
@@ -17,7 +18,7 @@ Models: [../MODELS.md](../MODELS.md)
 ## Verification state (read this first)
 
 The code was written in a cloud container (Linux x86_64, Python 3.12, no GPU) whose network blocks
-huggingface.co, the Demucs weight host and Colab. So far:
+huggingface.co, the Demucs weight host and Colab. It was set up on the Mac (M5, macOS 26.6) on 2026-12-11. So far:
 
 | Check | State |
 |---|---|
@@ -32,11 +33,19 @@ huggingface.co, the Demucs weight host and Colab. So far:
 | MoisesDB loader on the **real** `data.json` files (strings taken from the moisesdb library's code, D35) | ❌ not possible here (no dataset): check with `prepare moisesdb --list` |
 | The player **by ear** (real audio output, 3 min at 70 %, loop wrap clicks, pitch at 50 %), and in Safari | ❌ not possible here: do it on the Mac (see M2 follow-ups) |
 | `notebooks/colab.ipynb` | ⚠️ generated and syntax-checked; **never run on Colab** |
-| `make setup` / `make test` / `make frontend-setup` / `make e2e` on the Mac | ❌ never run |
-| `make fetch-models` (real downloads, hashes) | ❌ never run (network blocked here) |
-| Any real model inference (RoFormer, Demucs, SAM) | ❌ never run |
-| SAM Audio on a T4 (install, bf16, memory) | ❌ never run: the biggest open question, see MODELS.md |
+| `make setup frontend-setup`, `make check`, `make e2e` on the Mac | ✅ pass (2026-12-11): ruff, 143 pytest, 22 Vitest, 1 Playwright, after fixing two tests. A 144th test (RoFormer on MPS) was added later and passes on its own; the full suite has not been re-run with it |
+| `torch.backends.mps.is_available()` on the Mac | ✅ True (torch 2.11.0) |
+| `make dev-fake` on the Mac | ✅ starts; the page and `/api/health` answer (2026-12-11). Not yet tried by ear or in Safari |
+| `make fetch-models` (real downloads, hashes) | ✅ all 4 files on the Mac (2026-12-11); hashes in MODELS.md |
+| Real model inference (RoFormer, Demucs, SAM) | ⚠️ guitar RoFormer ran once on the Mac's GPU, on a 20 s synthetic clip. The vocal pre-clean run was killed (RAM), so real runs move off the Mac (D41). ✅ On a Kaggle T4 (2026-12-11): guitar RoFormer, vocal pre-clean and HQ with Demucs ran on 30 s of a real song (numbers in MODELS.md); the user prefers guitar-only over pre-clean, but says quality isn't good enough yet. SAM Base ran the ukulele + split pipeline on the same clip |
+| SAM Audio on a T4 (install, bf16, memory) | ⚠️ installs, loads and runs on a Kaggle T4 with random weights (2026-12-11; numbers in MODELS.md). Real Base and Large weights also ran (2026-12-11). Jobs started through the API can't read Kaggle secrets, so the weights are mounted from a private notebook's output |
+| **Guitar model on the Mac, memory-limited** (30 s of a real song, 4 GB GPU cap) | ✅ 2026-12-11: 44.7 s (RTF 1.49), peak footprint 3.3 GB, at least 58 % of RAM free throughout. Same stem as on Kaggle (difference 60 dB below the stem) |
+| Guitar-only app: ruff, 156 pytest, tsc, 23 Vitest, 1 Playwright on the Mac | ✅ pass (2026-12-11) |
+| A **full song** on the Mac with the real model, through the web app | ❌ not run yet |
 | `modal deploy` of the GPU service | ❌ never run (now optional, see D15) |
+
+Fixed on the Mac (2026-12-11): the guitar model's stem name in `config.toml` (`Guitar`; it could not load on any machine); RoFormer
+on Apple GPUs (D40); a test that needed ffmpeg's libvorbis (Homebrew has none); a test that relied on directory order; SAM's loader with huggingface_hub >= 1.0 (`sam_backends.py`).
 
 Fixed while getting the tests to pass: torchaudio 2.11.1 doesn't load with torch 2.11.0 (now capped
 `<2.11.1`); script-loading tests needed `sys.modules` registration on Python 3.13; one ensemble test
@@ -116,40 +125,51 @@ asserted after re-loading the models it checked.
 
 ## Left to do
 
+### Now
+- [ ] One full song end to end in `make dev` on the Mac (real model). Record the time and peak memory here.
+- [ ] The user asked for better guitar quality. Ideas, best first: a better source file (the test MP3 is 118 kbps), then
+  newer guitar models. Judge by ear against the current stem.
+- [ ] Read the becruily model card license.
+
+### M1 follow-ups (small, do when needed)
+- [ ] Progress granularity: msst reports only 0 → 1 per call (no hook into its tqdm), so RoFormer stages jump. Either accept it or chunk around msst ourselves. Check how it feels in the M2 UI with real models.
+
+### M2 follow-ups (on the Mac; I couldn't do these in the cloud container)
+- [x] `make frontend-setup`, `npx playwright install chromium`, then `make check e2e` (2026-12-11).
+- [ ] Listen: 3 minutes at 70 % with two stems unmuted (hear any flam or echo = drift), loop wrap clicks, pitch unchanged at 50 %. If drift is audible, switch the engine to AudioBuffers + a SoundTouch AudioWorklet (PLAN.md fallback).
+- [ ] Try Safari (the Mac default): `webkitPreservesPitch`, MediaElementSource, MP3 seeking.
+- [ ] With real models: how coarse RoFormer progress feels (M1 follow-up), and stem loading time for a 10-minute song (5 × ~14 MB MP3).
+
+### M4: deployment (not needed for now)
+The app and the model both run on the Mac (D43), so there is nothing to host.
+
+---
+
+## Parked to-do lists (D42: don't pick these up unless the user asks)
+
 ### M0: finish (Colab first, then the Mac)
 On Colab (free T4), with `notebooks/colab.ipynb`:
 - [ ] Get the code there: push the repo to GitHub (private is fine, plus a `GH_TOKEN` Colab secret) or upload `git bundle create guitar-isolator.bundle --all` to Drive.
 - [ ] Request access to `facebook/sam-audio-base` (and `-small`) on HF; add the `HF_TOKEN` Colab secret.
 - [ ] Run steps 1–7. Fix whatever the install step breaks (SAM's deps on Colab: see MODELS.md, issue #79). Record the working pip commands back into `scripts/make_colab_notebook.py`.
-- [ ] Step 6 fetches weights: confirm the becruily filenames and stem name (they came from a mirror), read the model card license, copy SHA-256 hashes from `models/manifest.json` (on Drive) into MODELS.md.
+- [x] Confirm the becruily filenames and stem name, copy SHA-256 hashes into MODELS.md (done on the Mac, 2026-12-11).
+- [ ] Read the becruily and KimberleyJSN model card licenses.
 - [ ] Step 7 with `LOAD_SAM_TEST`: does SAM base load in bf16 on the T4? Peak VRAM and RAM? Which submodules are big (span predictor, rankers)? Put unused ones in `drop_modules` in `config.colab.toml`. If base doesn't fit, try `sam-audio-small`.
 - [ ] Put 3 songs in (band mix with electric + acoustic guitar, acoustic singer-songwriter, ukulele-led). Run step 11 (spike) with `SPIKE_MAX_SECONDS=60`, then on full songs for timings.
 - [ ] Listen to the stems (Drive → spike-out) and fill in the "M0 results" table in MODELS.md.
 
 On the Mac:
-- [ ] `make setup && make test` (Python 3.12 via uv). Confirm `torch.backends.mps.is_available()`.
-- [ ] `make fetch-models`, then `make spike RUNS=local` on the same songs: RoFormer/Demucs on MPS, RTF, memory.
-- [ ] Optional: `make spike RUNS=sam SAM_BACKEND=mlx` (is MLX SAM usable on 16 GB?).
+- [x] `make setup && make test` (Python 3.12 via uv). `torch.backends.mps.is_available()` is True.
+- [x] `make fetch-models`. The local spike and MLX SAM are dropped: no model runs on the Mac (D41).
 
 Then:
 - [ ] Apply the M0 decisions in `config.toml` / `config.colab.toml`: `ukulele_source`, `chunk_s`, `dtype`, `drop_modules`, `output_mode`, `reranking_candidates`, SAM model size, SAM backend default. Update the cost section of PLAN.md §4 / DECISIONS with measured numbers.
 - [ ] Optional (paid, for SAM inside the web app without the Colab round trip): deploy the GPU service (`make modal-deploy`) and run `make spike RUNS=sam` against it.
 
-### M1 follow-ups (small, do when needed)
-- [ ] Progress granularity: msst reports only 0 → 1 per call (no hook into its tqdm), so RoFormer stages jump. Either accept it or chunk around msst ourselves. Check how it feels in the M2 UI with real models.
-- [ ] Run `make dev` (not `-fake`) on the Mac once weights are fetched: one real upload end to end.
-
-### M2 follow-ups (on the Mac; I couldn't do these in the cloud container)
-- [ ] `brew install node` (22+), `make frontend-setup`, `npx playwright install chromium` once, then `make check e2e`.
-- [ ] Listen: 3 minutes at 70 % with two stems unmuted (hear any flam or echo = drift), loop wrap clicks, pitch unchanged at 50 %. If drift is audible, switch the engine to AudioBuffers + a SoundTouch AudioWorklet (PLAN.md fallback).
-- [ ] Try Safari (the Mac default): `webkitPreservesPitch`, MediaElementSource, MP3 seeking.
-- [ ] With real models: how coarse RoFormer progress feels (M1 follow-up), and stem loading time for a 10-minute song (5 × ~14 MB MP3).
-
 ### M3: run the evaluation (your part; the tooling is done, see "Done" above)
 - [ ] Get reference stems: request MoisesDB at music.ai/research and download it to the Mac, and/or record 3–6 songs as separate parts (`eval/testset/README.md`; the only ukulele ground truth).
 - [ ] `uv run python -m app.evaluation prepare moisesdb ~/moisesdb --list`: check that the guitar types are recognised (no "unrecognised guitar track type" warnings; if there are, fix `classify_guitar_type` in `app/evaluation/sets.py`). Then `make eval-prepare SOURCE=moisesdb SRC=~/moisesdb SET=eval/sets/moisesdb10 ARGS="--limit 10 --excerpt 60"` (and `SOURCE=mine`).
-- [ ] Local systems on the Mac: `make eval SET=eval/sets/moisesdb10 SYSTEMS=local` (RoFormer, Demucs, pre-clean, HQ grid; also gives MPS timings).
-- [ ] SAM systems on Colab: upload `eval/sets/*` to Drive, notebook step 12 with `SYSTEMS=sam` (optionally again with `SAM_OVERRIDE=output_mode=raw`, `chunk_s=20`).
+- [ ] All systems on Colab (D41): upload `eval/sets/*` to Drive, notebook step 12 with `SYSTEMS=all` (optionally again with `SAM_OVERRIDE=output_mode=raw`, `chunk_s=20`).
 - [ ] Merge: `make eval-report OUT="eval/out/moisesdb10 <colab eval-out folders>" ARGS="--dest eval/out/all"`. Give `report.md` to Claude, which then:
   - applies the recommendations (`guitar_model`, `hq_guitar.weights` or `hq_model = ""`, `split_prompt`, `ukulele_source`, SAM settings) to `config.toml` / `config.colab.toml`
   - fills in the "M3 results" table in MODELS.md, and records the decisions in DECISIONS.md
@@ -157,7 +177,10 @@ Then:
 
 ### M4: deployment (not started)
 - [ ] Harden `RemoteSamBackend` (it already retries with backoff). Measure cold start. Report cost per audio minute.
-- [ ] Dockerfile (one image, `api` and `worker` commands; CPU base, with a CUDA variant).
+- [x] Dockerfile + `compose.yaml` (one image, `api` and `worker`; weights in a volume, D44). 2026-12-12, OrbStack:
+  arm64 image with stand-in models: upload → done → Range → zip, job kept across a restart, clean stop;
+  `fetch-models` hashes match MODELS.md; the amd64 image builds and imports torch + msst (emulated).
+- [ ] Run a real song in the container (CPU speed and memory unknown). Test `compose.gpu.yaml` on an NVIDIA box.
 - [ ] Decide where the app runs after M4 (open question in PLAN.md §4). Default since D15: the app on the Mac; GPU work on Colab's free tier as batch runs imported into the app; Modal only if SAM must run from inside the app.
 
 ---
@@ -182,3 +205,11 @@ Then:
 - `drop_modules` names are unverified: run `gi doctor --sam` on a GPU to see the real submodule names. Whether `model.separate` still works with the span predictor or rankers set to None is also unverified (community reports say stripping them works).
 - The notebook's step 4 assumes Colab's torch is <2.12 or that pip may downgrade it to 2.11 (msst pins `<2.12`). If Colab's torchvision/torchaudio then mismatch, add explicit `torch==… torchvision==… torchaudio==…` pins to the notebook.
 - On Colab the `!pip install -e .` puts the `app` package on the path; nothing else in the notebook imports project code in the kernel itself (everything runs as `!python ...` subprocesses), so no kernel restart is needed after install.
+
+## UI redesign: Woodshed (2026-12-12, D47)
+
+- [x] New name and mark, library home, add and help pages, song page in the song's finish, light and dark.
+- [x] Songs kept until deleted.
+- [x] Checked: ruff, pytest, Vitest, tsc, `make e2e`; headless Chromium at 1440, 390 and 320 px; the real app with one
+  separated song loads and plays.
+- [ ] Not checked: Firefox, Safari, a screen reader, listening by ear, the Docker image (rebuild with `make docker-up`).

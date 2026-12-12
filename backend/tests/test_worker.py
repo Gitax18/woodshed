@@ -3,7 +3,9 @@ from __future__ import annotations
 import os
 import shutil
 import time
+from dataclasses import replace
 
+from app.api.common import job_view
 from app.jobs.layout import JobPaths
 
 
@@ -99,6 +101,7 @@ def test_stop_puts_job_back(worker, song_mp3):
 
 
 def test_sweep(worker, song_mp3):
+    worker.settings = replace(worker.settings, ttl_hours=24)
     now = time.time()
     old = queue(worker, song_mp3, job_id="oldjob01")
     worker.store.claim_next()
@@ -128,3 +131,14 @@ def test_run_forever_stops(worker, song_mp3):
     worker.stop_event.set()
     t.join(timeout=10)
     assert not t.is_alive() and worker.store.get("job000001")["status"] == "done"
+
+
+def test_songs_are_kept_when_ttl_is_zero(worker, song_mp3):
+    worker.settings = replace(worker.settings, ttl_hours=0)
+    paths = queue(worker, song_mp3, job_id="keepjob1")
+    worker.store.claim_next()
+    worker.store.finish("keepjob1", {"stems": []}, now=1.0)
+    queue(worker, song_mp3, job_id="keepjob2")
+    assert worker.sweep(now=time.time() + 10 * 365 * 86400) == []
+    assert paths.root.exists() and worker.store.all_ids() == {"keepjob1", "keepjob2"}
+    assert job_view(worker.store.get("keepjob1"), worker.settings)["expires_at"] is None

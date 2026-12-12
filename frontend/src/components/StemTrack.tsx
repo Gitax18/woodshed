@@ -1,6 +1,6 @@
 import type { Stem } from '../api'
 import { stemLabel } from '../api'
-import type { MediaLike, StemMix } from '../audio/engine'
+import type { Loop, MediaLike, StemMix } from '../audio/engine'
 import { Waveform } from './Waveform'
 
 interface Props {
@@ -11,17 +11,21 @@ interface Props {
   mix: StemMix
   audible: boolean
   onMix: (change: Partial<StemMix>) => void
-  onSolo: () => void
   onSeek: (t: number) => void
+  loop: Loop | null
+  loopOn: boolean
+  onLoopChange: (loop: Loop) => void
+  mark: number | null
 }
 
-export function StemTrack({ stem, peaks, duration, media, mix, audible, onMix, onSolo, onSeek }: Props) {
+export function StemTrack({ stem, peaks, duration, media, mix, audible, onMix, ...waveform }: Props) {
   const label = stemLabel(stem.name)
   return (
     <div className={audible ? 'stem' : 'stem stem-silent'} data-stem={stem.name}>
       <div className="stem-head">
         <div className="stem-name">
           <span>{label}</span>
+          {!audible && <span className="badge">silent</span>}
           {stem.name === 'ukulele' && (
             <span className="badge" title="Ukulele separation hasn't been evaluated yet (M3)">
               experimental
@@ -34,24 +38,6 @@ export function StemTrack({ stem, peaks, duration, media, mix, audible, onMix, o
           )}
         </div>
         <div className="stem-controls">
-          <button
-            type="button"
-            className="toggle toggle-solo"
-            aria-pressed={mix.solo}
-            onClick={onSolo}
-            title="Solo (S): hear only this stem; click again to undo"
-          >
-            S<span className="sr-only"> solo {label}</span>
-          </button>
-          <button
-            type="button"
-            className="toggle toggle-mute"
-            aria-pressed={mix.muted}
-            onClick={() => onMix({ muted: !mix.muted })}
-            title="Mute (M)"
-          >
-            M<span className="sr-only"> mute {label}</span>
-          </button>
           <input
             type="range"
             className="volume"
@@ -75,7 +61,7 @@ export function StemTrack({ stem, peaks, duration, media, mix, audible, onMix, o
         </div>
       </div>
       {peaks ? (
-        <Waveform peaks={peaks} duration={duration} media={media} label={label} muted={!audible} onSeek={onSeek} />
+        <Waveform peaks={peaks} duration={duration} media={media} label={label} muted={!audible} height={64} {...waveform} />
       ) : (
         <div className="waveform waveform-placeholder" aria-hidden="true" />
       )}

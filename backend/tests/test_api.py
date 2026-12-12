@@ -169,7 +169,7 @@ def test_upload_rejections(settings, cfg, tmp_path, song_mp3):
 
 def test_sam_unavailable(settings, song_mp3, monkeypatch):
     monkeypatch.setenv("SAM_BACKEND", "none")
-    cfg = load_config()
+    cfg = load_config(profile="experimental")
     c = TestClient(create_app(replace(settings, fake=False), cfg))
     models = c.get("/api/models").json()
     assert models["sam"] == {"backend": "none", "available": False, "reason": models["sam"]["reason"]}
@@ -194,7 +194,7 @@ def test_hq_off_in_config(settings, cfg, song_mp3):
 def test_remote_sam_probe_unreachable(settings, monkeypatch):
     monkeypatch.setenv("SAM_BACKEND", "remote")
     monkeypatch.setenv("GPU_SERVICE_URL", "http://127.0.0.1:9")   # nothing listens on the discard port
-    c = TestClient(create_app(replace(settings, fake=False), load_config()))
+    c = TestClient(create_app(replace(settings, fake=False), load_config(profile="experimental")))
     sam = c.get("/api/models").json()["sam"]
     assert sam["available"] is False and "not reachable" in sam["reason"]
 
@@ -244,3 +244,17 @@ def test_frontend_spa_fallback(settings, cfg, tmp_path):
     assert c.get("/api/nope").json()["detail"]["code"] == "not_found"
     assert c.get("/api/health").json()["ok"] is True                 # API routes still win
     assert c.post("/jobs/x").status_code == 405
+
+
+def test_retry_a_failed_job_without_uploading_again(client, worker, song_mp3):
+    job_id = upload(client, song_mp3).json()["id"]
+    assert client.post(f"/api/jobs/{job_id}/retry").status_code == 409   # still queued
+    assert worker.store.claim_next()["id"] == job_id
+    worker.store.fail(job_id, "boom")
+
+    resp = client.post(f"/api/jobs/{job_id}/retry")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["status"] == "queued" and resp.json()["error"] is None and resp.json()["progress"] == 0
+    assert worker.run_once()
+    assert client.get(f"/api/jobs/{job_id}").json()["status"] == "done"
+    assert client.post(f"/api/jobs/{job_id}/retry").status_code == 409   # nothing to retry

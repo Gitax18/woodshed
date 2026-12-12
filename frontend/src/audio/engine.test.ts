@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { effectiveGain, NUDGE_FROM_S, SEEK_FROM_S, StemEngine, type MediaLike } from './engine'
+import { effectiveGain, guitarMode, NUDGE_FROM_S, SEEK_FROM_S, StemEngine, type MediaLike } from './engine'
 
 class FakeMedia {
   currentTime = 0
@@ -131,14 +131,14 @@ describe('StemEngine', () => {
     expect(media.every((m) => m.paused)).toBe(true)
   })
 
-  it('solo, mute and volume set the element volume when there is no AudioContext', () => {
+  it('the switch, mute and volume set the element volume when there is no AudioContext', () => {
     const { engine, media } = setup()
     engine.setMix('rest', { volume: 0.4 })
     expect(media[1].volume).toBe(0.4)
-    engine.soloOnly('guitar')
-    expect(media.map((m) => m.volume)).toEqual([1, 0, 0])
-    expect(engine.stats().gains).toEqual({ guitar: 1, rest: 0, ukulele: 0 })
-    engine.soloOnly(null)
+    engine.setGuitar('only')
+    expect(media.map((m) => m.volume)).toEqual([1, 0, 1])
+    expect(engine.stats().gains).toEqual({ guitar: 1, rest: 0, ukulele: 1 })
+    engine.setGuitar('on')
     engine.setMix('ukulele', { muted: true })
     expect(media.map((m) => m.volume)).toEqual([1, 0.4, 0])
     engine.setMix('nope', { muted: true }) // unknown stems are ignored
@@ -268,5 +268,104 @@ describe('StemEngine', () => {
     const before = calls
     engine.setRate(0.5)
     expect(calls).toBe(before) // no updates after destroy
+  })
+})
+
+describe('guitar switch', () => {
+  it('turns the guitar off, solos it, and restores it', () => {
+    const { engine } = setup(['guitar', 'rest'])
+    expect(guitarMode(engine.snapshot.mix)).toBe('on')
+    engine.setGuitar('off')
+    expect(effectiveGain(engine.snapshot.mix, 'guitar')).toBe(0)
+    expect(effectiveGain(engine.snapshot.mix, 'rest')).toBe(1)
+    expect(guitarMode(engine.snapshot.mix)).toBe('off')
+    engine.setGuitar('only')
+    expect(effectiveGain(engine.snapshot.mix, 'guitar')).toBe(1)
+    expect(effectiveGain(engine.snapshot.mix, 'rest')).toBe(0)
+    expect(guitarMode(engine.snapshot.mix)).toBe('only')
+    engine.setGuitar('on')
+    expect(effectiveGain(engine.snapshot.mix, 'rest')).toBe(1)
+  })
+
+  it('reads mixes saved with the old solo and mute buttons', () => {
+    const m = (muted: boolean, solo: boolean) => ({ volume: 1, muted, solo })
+    expect(guitarMode({ guitar: m(true, false), rest: m(false, false) })).toBe('off')
+    expect(guitarMode({ guitar: m(false, false), rest: m(false, true) })).toBe('off')
+    expect(guitarMode({ guitar: m(false, false), rest: m(true, false) })).toBe('only')
+    expect(guitarMode({ guitar: m(false, true), rest: m(false, false) })).toBe('only')
+  })
+})
+
+describe('loop points from the playhead', () => {
+  const ready = () => {
+    const s = setup(['guitar', 'rest'])
+    s.makeReady()
+    return s
+  }
+
+  it('marks A, then B makes the loop', () => {
+    const { engine } = ready()
+    engine.seek(2)
+    engine.markLoopStart()
+    expect(engine.snapshot.loop).toBeNull()
+    expect(engine.snapshot.mark).toBe(2)
+    engine.seek(5)
+    engine.markLoopEnd()
+    expect(engine.snapshot.loop).toEqual({ a: 2, b: 5 })
+    expect(engine.snapshot.loopOn).toBe(true)
+    expect(engine.snapshot.mark).toBeNull()
+  })
+
+  it('B alone loops from the start; A and B move an existing loop', () => {
+    const { engine } = ready()
+    engine.seek(4)
+    engine.markLoopEnd()
+    expect(engine.snapshot.loop).toEqual({ a: 0, b: 4 })
+    engine.seek(1)
+    engine.markLoopStart()
+    expect(engine.snapshot.loop).toEqual({ a: 1, b: 4 })
+    engine.seek(7)
+    engine.markLoopStart() // past B: the old loop stays until B confirms the new one
+    expect(engine.snapshot.loop).toEqual({ a: 1, b: 4 })
+    expect(engine.snapshot.loopOn).toBe(false)
+    expect(engine.snapshot.mark).toBe(7)
+    engine.seek(9)
+    engine.markLoopEnd()
+    expect(engine.snapshot.loop).toEqual({ a: 7, b: 9 })
+  })
+})
+
+describe('a loop is hard to lose', () => {
+  const ready = () => {
+    const s = setup(['guitar', 'rest'])
+    s.makeReady()
+    return s
+  }
+
+  it('can be restored after clearing or replacing it', () => {
+    const { engine } = ready()
+    engine.setLoop(2, 5)
+    engine.clearLoop()
+    expect(engine.snapshot.previous).toEqual({ a: 2, b: 5 })
+    engine.restoreLoop()
+    expect(engine.snapshot.loop).toEqual({ a: 2, b: 5 })
+    engine.setLoop(6, 8)
+    engine.restoreLoop()
+    expect(engine.snapshot.loop).toEqual({ a: 2, b: 5 })
+  })
+
+  it('switches off when a seek leaves it, and skips stay inside it', () => {
+    const { engine } = ready()
+    engine.setLoop(2, 5)
+    engine.seek(3)
+    engine.skip(5)
+    expect(engine.snapshot.time).toBe(2)
+    engine.skip(-5)
+    expect(engine.snapshot.time).toBe(2)
+    expect(engine.snapshot.loopOn).toBe(true)
+    engine.seek(8)
+    expect(engine.snapshot.loopOn).toBe(false)
+    expect(engine.snapshot.loop).toEqual({ a: 2, b: 5 })
+    expect(engine.snapshot.time).toBe(8)
   })
 })

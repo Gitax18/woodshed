@@ -5,6 +5,7 @@
     GET    /api/jobs              recent jobs, newest first
     GET    /api/jobs/{id}         one job (stem and download URLs once done)
     POST   /api/jobs/{id}/cancel  queued -> cancelled now; running -> stops at the next progress step
+    POST   /api/jobs/{id}/retry   failed or cancelled -> queued again, using the file already uploaded
     DELETE /api/jobs/{id}         remove job and files (409 while running: cancel first)
 
 Upload errors: 413 too_large, 415 unsupported, 422 too_long | no_audio | corrupt | bad_options | sam_unavailable.
@@ -123,6 +124,17 @@ def cancel_job(request: Request, job_id: str) -> dict[str, Any]:
     get_job(request, job_id)
     job = store_of(request).request_cancel(job_id)
     return job_view(job, settings_of(request))  # type: ignore[arg-type]
+
+
+@router.post("/api/jobs/{job_id}/retry")
+def retry_job(request: Request, job_id: str) -> dict[str, Any]:
+    get_job(request, job_id)
+    if paths_for(request, job_id).find_input() is None:
+        raise api_error(409, "not_ready", "The uploaded file is gone: upload the song again.")
+    job = store_of(request).retry(job_id)
+    if job is None:
+        raise api_error(409, "not_ready", "Only a failed or cancelled job can be tried again.")
+    return job_view(job, settings_of(request))
 
 
 @router.delete("/api/jobs/{job_id}", status_code=204)

@@ -1,5 +1,8 @@
 # Models
 
+> **The app uses one model: `roformer_guitar_becruily`** (DECISIONS D42), on the Mac's GPU with a 7 GB memory limit (D43).
+> Everything else on this page is parked: rejected by ear on 2026-12-11, kept for reference.
+
 Every checkpoint the app can use: where it comes from, how it is loaded, its license, and what has
 been verified. **Fill in the `TODO (M0)` cells from your M0 run** (`make fetch-models` prints the
 SHA-256 hashes; `make spike` produces the runtime/memory numbers).
@@ -23,19 +26,19 @@ Last reviewed: 2026-12-09.
 
 | Registry name | Role | Source | Files | Load as | License | Status |
 |---|---|---|---|---|---|---|
-| `roformer_guitar_becruily` | Guitar (primary) | https://huggingface.co/becruily/mel-band-roformer-guitar | `becruily_guitar.ckpt` (~45 MB), `config_guitar_becruily.yaml` | msst `mel_band_roformer`, 44.1 kHz stereo | TODO (M0): read the model card | Repo exists (V\*, updated 2025-05-20). Filenames come from the mirror `xavriley/source_separation_mirror` (V\*). Stem names (`guitar` + `other`?) and SDR: **A**. If the stem name differs, loading fails with a message listing the real names. |
+| `roformer_guitar_becruily` | Guitar (primary) | https://huggingface.co/becruily/mel-band-roformer-guitar | `becruily_guitar.ckpt` (~45 MB), `config_guitar_becruily.yaml` | msst `mel_band_roformer`, 44.1 kHz stereo | TODO (M0): read the model card | **V** (2026-12-11): filenames confirmed by downloading from the repo; the model's stem is `Guitar` (capital G), mapped in config.toml; loads on MPS. SDR: **A**. |
 | `demucs_6s` | Guitar (baseline / fallback) | https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/5c90dfd2-34c22ccb.th | weights + vendored `configs/config_htdemucs_6stems.yaml` | msst `htdemucs` (stems: drums, bass, other, vocals, guitar, piano) | MIT (Demucs) | **V**: listed in MSST `docs/pretrained_models.md` with this config and URL. The Demucs repo was archived on 2025-01-01, and its README calls guitar quality "okay". |
-| `vocals_kj` | Optional vocal pre-clean | https://huggingface.co/KimberleyJSN/melbandroformer | `MelBandRoformer.ckpt` + vendored `configs/config_vocals_mel_band_roformer_kj.yaml` | msst `mel_band_roformer`, target `vocals` | TODO (M0) | **V**: listed in MSST pretrained models (SDR vocals 10.98 on their test set). Weights not fetched yet. |
+| `vocals_kj` | Optional vocal pre-clean | https://huggingface.co/KimberleyJSN/melbandroformer | `MelBandRoformer.ckpt` + vendored `configs/config_vocals_mel_band_roformer_kj.yaml` | msst `mel_band_roformer`, target `vocals` | TODO (M0) | **V**: listed in MSST pretrained models (SDR vocals 10.98 on their test set). Weights fetched 2026-12-11; loads on MPS, but a run on the 16 GB Mac was killed (see M0 results). |
 | `sam_base` | Ukulele, acoustic/electric split | https://huggingface.co/facebook/sam-audio-base (**gated**) | fetched by `from_pretrained` | see SAM Audio runner | SAM License | **V**: sizes small/base/large, each also `-tv`. VRAM: about 8.6 GB in BF16 for a 15 s clip (third-party GGUF measurement, V\*). Issue #24 (V\*): bf16 about 12 GB (small) / 14 GB (base) / 17 GB (large) with the span predictor loaded; fp32 much higher (base about 24 GB in one report); 4–6 GB with span predictor and rankers removed; fp16 reported to break separation. On a **Colab T4 (15 GB, no native bf16)**: **A**, M0 measures it. Runtime: **A**. |
 
 ## SHA-256 (from `models/manifest.json`)
 
 | File | SHA-256 | Bytes |
 |---|---|---|
-| models/becruily_guitar/becruily_guitar.ckpt | TODO (M0) | |
-| models/becruily_guitar/config_guitar_becruily.yaml | TODO (M0) | |
-| models/htdemucs_6s/5c90dfd2-34c22ccb.th | TODO (M0) | |
-| models/vocals_kj/MelBandRoformer.ckpt | TODO (M0) | |
+| models/becruily_guitar/becruily_guitar.ckpt | `83472bbf125774af5282d2e0b86df89eaf2dd45e8a4ec8d68e820ebf3e42a83c` | 45142183 |
+| models/becruily_guitar/config_guitar_becruily.yaml | `b681c3f886251b04b666b3f06e87ce65d7ec610e40b5d75915c01782e5444b0e` | 1411 |
+| models/htdemucs_6s/5c90dfd2-34c22ccb.th | `34c22ccb381c6f9fdbf324f04e1e2fe21aaaf293f5ded163a162697ff9a02ddd` | 54996327 |
+| models/vocals_kj/MelBandRoformer.ckpt | `87201f4d31afb5bc79993230fc49446918425574db48c01c405e44f365c7559e` | 913106900 |
 
 ## How SAM Audio is used (and why)
 
@@ -54,16 +57,16 @@ Long inputs are processed in overlapping windows (`chunk_s`, `overlap_s`) and cr
 
 | Question | Answer |
 |---|---|
-| MSST RoFormer on MPS: works? RTF? | TODO |
+| MSST RoFormer on MPS: works? RTF? | Guitar model: runs since the complex-`scatter_add_` fix (D40); RTF 0.97 on one 20 s synthetic clip (M5, 2026-12-11; not real audio). Vocal pre-clean: the run was killed (exit 137) and the user saw RAM at 95 %, so model runs moved to Colab (D41). **Now (D43):** the guitar model with sliced attention and a 4 GB limit: RTF 1.49, peak footprint 3.3 GB, MPS peak 2.7 GB, on 30 s of a real song; same stem as on the T4. |
 | htdemucs_6s on MPS: works? RTF? | TODO |
-| Does the guitar model take in ukulele? (spike `ukulele_absorption` share) | TODO |
+| Does the guitar model take in ukulele? (spike `ukulele_absorption` share) | TODO. Related, on one clip: SAM's ukulele stem (from the guitar family) was only 6 dB below the guitar stem and correlated 0.73 with it, so it may be taking guitar. To be confirmed by ear. |
 | Best SAM window (10/20/30 s) and are seams audible? | TODO |
-| SAM on a Colab T4 (bf16): does base load and fit? Peak VRAM and RAM, RTF. Which submodules can be dropped? Does small fit if base doesn't? | TODO |
-| Does bf16 work on the T4 (emulated), or is float32 + small needed? | TODO |
-| RoFormer/Demucs on the T4: RTF (for the batch-on-Colab workflow) | TODO |
+| SAM on a T4: does base load and fit? Peak VRAM and RAM, RTF. Which submodules can be dropped? Does small fit if base doesn't? | **Fits**, measured on Kaggle (2026-12-11) with *random* weights of the base size (checkpoint 7.73 GB, the same as the real one), rankers and span predictor off. One pass: bf16 10 / 20 / 30 s windows = 9.6 / 16.2 / 25.8 s, peak 5.7 / 7.3 / 8.9 GB VRAM; float32 10 s = 8.1 s, 10.6 GB. RAM up to 15.4 GB. **Real weights** (Kaggle T4, 2026-12-11, one 30 s clip, 15 s windows): Base float32 about 36-40 s per pass, 11.9 GB; Large bf16 about 85-92 s per pass, 9.9 GB, but loading Large took 37 min (memory-mapped checkpoint, float32 model in 31 GB RAM: needs a better loader). |
+| Does bf16 work on the T4 (emulated), or is float32 + small needed? | Both run on base. float32 is slightly faster on a 10 s window (8.1 vs 9.6 s) but uses about twice the VRAM. Quality not compared. |
+| RoFormer/Demucs on the T4: RTF (for the batch-on-Colab workflow) | Kaggle T4 (2026-12-11, one 30 s clip of real music, torch 2.11.0+cu130), RTF including model load / peak VRAM: guitar RoFormer 0.60 / 0.9 GB; pre-clean + guitar 0.49 / 3.4 GB; HQ (RoFormer + Demucs) 0.74 / 5.1 GB. Short clip, so loading dominates. The user listened: guitar-only sounds better than pre-clean, but the quality isn't good enough yet. |
 | SAM base on L4 via the GPU service (optional, paid): RTF, peak VRAM | TODO |
 | MLX SAM on 16 GB M5: works? RTF, peak memory | TODO |
-| Mask vs raw SAM output: which sounds better? | TODO |
+| Mask vs raw SAM output: which sounds better? | Neither: the user rejected every SAM stem by ear (D42). On that clip, prompting SAM (Base or Large) with "guitar" or "acoustic guitar" on the *full mix* returned mostly bass (about 85 % of the energy below 150 Hz; RoFormer's guitar stem has 1 %), so SAM is not usable as the guitar extractor there. |
 | Reranking (candidates > 1) or span prediction: helps ukulele? | TODO |
 
 ## M3 results (fill in from `eval/out/*/report.md`)

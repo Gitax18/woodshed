@@ -17,7 +17,7 @@ from fastapi import APIRouter, Request
 
 from ..config import AppConfig
 from ..pipeline import PipelineOptions
-from ..pipeline.run import HQ_OFF_REASON
+from ..pipeline.run import GUITAR_ONLY_REASON, HQ_OFF_REASON
 from .common import CHOICES, cfg_of, settings_of
 
 router = APIRouter()
@@ -46,6 +46,8 @@ def _probe_remote(url: str, token: str) -> tuple[bool, str | None]:
 
 def sam_status(cfg: AppConfig, fake: bool) -> dict[str, Any]:
     """{"backend", "available", "reason"} without loading anything."""
+    if cfg.guitar_only:
+        return {"backend": "none", "available": False, "reason": GUITAR_ONLY_REASON}
     if fake:
         return {"backend": "fake", "available": True, "reason": None}
     spec = cfg.model(cfg.pipeline.get("sam_model", "sam_base"))
@@ -84,19 +86,21 @@ def get_models(request: Request) -> dict[str, Any]:
     sam = cached_sam_status(request)
     missing: list[str] = []
     if not settings.fake:
-        for name, spec in cfg.models.items():
+        for name, spec in cfg.active_models.items():
             if spec.get("kind") == "msst" and not all(cfg.path(spec[k]).is_file() for k in ("config", "checkpoint")):
                 missing.append(name)
     opts = PipelineOptions.from_config(cfg)
     defaults = {k: getattr(opts, k) for k in CHOICES}
+    off = {"available": False, "reason": GUITAR_ONLY_REASON} if cfg.guitar_only else None
     na = {"available": False, "reason": sam["reason"]}
     return {
         "fake": settings.fake,
+        "guitar_only": cfg.guitar_only,
         "options": {
             "guitar": {"available": True, "reason": None},
-            "hq": {"available": True, "reason": None} if opts.hq_model
-            else {"available": False, "reason": HQ_OFF_REASON},
-            "preclean": {"available": True, "reason": None},
+            "hq": off or ({"available": True, "reason": None} if opts.hq_model
+                          else {"available": False, "reason": HQ_OFF_REASON}),
+            "preclean": off or {"available": True, "reason": None},
             "ukulele": {"available": True, "reason": None} if sam["available"] else na,
             "split": {"available": True, "reason": None} if sam["available"] else na,
         },

@@ -46,7 +46,7 @@ def short_error(err: BaseException) -> str:
         return str(err)
     text = f"{type(err).__name__}: {err}"
     if "out of memory" in text.lower() or isinstance(err, MemoryError):
-        return "Ran out of memory while separating. Try a shorter song or fewer options (no HQ, split or ukulele)."
+        return "Ran out of memory while separating. Close other apps and try again, or try a shorter song."
     return f"Separation failed: {text}"[:300]
 
 

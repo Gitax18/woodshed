@@ -66,6 +66,18 @@ class AppConfig:
     def pipeline(self) -> dict[str, Any]:
         return self.raw.get("pipeline", {})
 
+    @property
+    def guitar_only(self) -> bool:
+        return bool(self.pipeline.get("guitar_only", False))
+
+    @property
+    def active_models(self) -> dict[str, dict[str, Any]]:
+        """The models this config can use: all of them, or only the guitar model in guitar-only mode."""
+        if not self.guitar_only:
+            return self.models
+        name = self.pipeline["guitar_model"]
+        return {name: self.model(name)}
+
     def model(self, name: str) -> dict[str, Any]:
         try:
             return self.models[name]

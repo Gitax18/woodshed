@@ -94,6 +94,7 @@ class Registry:
                 name, model_type=spec["model_type"], config=self.cfg.path(spec["config"]),
                 checkpoint=self.cfg.path(spec["checkpoint"]), stems=spec["stems"],
                 device=self.device or spec.get("device", "auto"), use_tta=bool(spec.get("use_tta", False)),
+                mps_limit_gb=float(self.cfg.raw.get("memory", {}).get("mps_limit_gb", 0)),
             )
         if kind == "ensemble":
             return EnsembleSeparator(

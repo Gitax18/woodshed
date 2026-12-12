@@ -1,4 +1,4 @@
-# Run everything natively (no Docker in dev: Docker on macOS has no MPS access).
+# Dev runs natively (Docker on macOS has no MPS access). The docker-* targets are for running it elsewhere.
 SHELL := /bin/bash
 UV ?= uv
 EXTRAS := --extra models --extra dev
@@ -14,7 +14,7 @@ ARGS ?=
 SYSTEMS ?= all
 FAKE_EVAL := eval/out/fake
 
-.PHONY: help dev dev-fake api worker frontend-setup frontend-build frontend-test e2e check setup fetch-models fetch-sam doctor separate spike spike-fake eval-prepare eval eval-report eval-fake test test-fast lint colab-notebook gpu-serve modal-deploy
+.PHONY: docker-up docker-down helpdev dev-fake api worker frontend-setup frontend-build frontend-test e2e check setup fetch-models fetch-sam doctor separate spike spike-fake eval-prepare eval eval-report eval-fake test test-fast lint colab-notebook gpu-serve modal-deploy
 
 help:
 	@echo "dev           run the web app: API on 127.0.0.1:8000 (+ /api/docs) and the job worker"
@@ -25,10 +25,11 @@ help:
 	@echo "frontend-test   TypeScript check + Vitest;  e2e: Playwright smoke test (full stack, fake models)"
 	@echo "check         lint + test + frontend-test"
 	@echo "setup         install Python deps (torch, msst; mlx-audio on macOS)"
-	@echo "fetch-models  download local model weights into models/ and record SHA-256"
+	@echo "fetch-models  download the guitar model into models/ and record SHA-256"
+	@echo "(parked: fetch-sam, spike, eval*, colab-notebook, gpu-serve, modal-deploy; see DECISIONS D42)"
 	@echo "fetch-sam     pre-download the gated SAM Audio checkpoint (needs HF access + HF_TOKEN)"
 	@echo "doctor        check GPU, memory, packages, weights and HF token"
-	@echo "separate      separate SONGS into results/ (ARGS='--ukulele --split --mp3 --zip')"
+	@echo "separate      separate SONGS into results/ (ARGS='--mp3 --zip')"
 	@echo "spike         M0: run every model on SONGS (default: spike/songs/*), RUNS=all|name,name"
 	@echo "spike-fake    M0 dry run with weight-free stand-in models (checks the plumbing)"
 	@echo "eval-prepare  M3: make an eval set: SOURCE=moisesdb|mine SRC=<folder> SET=eval/sets/<name> [ARGS='--limit 10 --excerpt 60']"
@@ -43,6 +44,14 @@ help:
 
 setup:
 	$(UV) sync $(EXTRAS)
+
+docker-up:
+	docker compose run --rm --build fetch-models
+	docker compose up -d --build --wait
+	@echo "App: http://127.0.0.1:$${GI_PORT:-8000}"
+
+docker-down:
+	docker compose down
 
 dev:
 	$(UV) run python scripts/dev.py

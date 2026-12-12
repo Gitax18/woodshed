@@ -1,7 +1,8 @@
 """Command line: separate songs into stems, and check what this machine can run.
 
     python -m app.cli separate song.mp3                         # guitar + rest of mix
-    python -m app.cli separate song.mp3 --ukulele --split --mp3 --zip
+    python -m app.cli separate song.mp3 --mp3 --zip
+    python -m app.cli separate --profile experimental --ukulele --split song.mp3   # parked features
     python -m app.cli separate --profile colab songs/*          # on Google Colab (notebooks/colab.ipynb)
     python -m app.cli separate --fake song.mp3                  # weight-free stand-ins (plumbing check)
     python -m app.cli doctor [--sam] [--json]                   # GPU, memory, packages, weights, token
@@ -94,7 +95,7 @@ def hf_token_present() -> bool:
 
 def missing_weights(cfg: AppConfig) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
-    for name, spec in cfg.models.items():
+    for name, spec in cfg.active_models.items():
         if spec.get("kind") != "msst":
             continue
         missing = [spec[k] for k in ("config", "checkpoint") if not cfg.path(spec[k]).is_file()]
@@ -114,7 +115,7 @@ def doctor_warnings(env: dict[str, Any], cfg: AppConfig, token: bool, missing: d
         warn.append("msst is not installed: install the `models` extra (pip install -e '.[models]').")
     if missing:
         warn.append(f"model weights missing for {sorted(missing)}: run scripts/fetch_models.py.")
-    backend = str(sam.get("backend", "none")).lower()
+    backend = "none" if cfg.guitar_only else str(sam.get("backend", "none")).lower()
     if backend == "torch":
         if not env["packages"]["sam_audio"]:
             warn.append("SAM backend is torch but sam_audio is not installed: pip install -r requirements/sam-cuda.txt")
@@ -140,7 +141,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     sam = cfg.model(sam_name)
     report: dict[str, Any] = {
         "environment": env, "hf_token": token, "missing_weights": missing,
-        "config": {"profile": cfg.profile, "guitar_model": cfg.pipeline.get("guitar_model"),
+        "config": {"profile": cfg.profile, "guitar_only": cfg.guitar_only, "guitar_model": cfg.pipeline.get("guitar_model"),
                    "sam": {k: sam.get(k) for k in ("backend", "model_id", "device", "dtype", "chunk_s",
                                                    "overlap_s", "drop_modules", "predict_spans")}},
     }
@@ -185,7 +186,7 @@ def print_doctor(r: dict[str, Any]) -> None:
         f"ffmpeg      {'yes' if env['ffmpeg'] and env['ffprobe'] else 'MISSING'}",
         f"HF token    {'yes' if r['hf_token'] else 'no'}",
         f"profile     {r['config']['profile'] or '(none)'}",
-        "SAM         " + ", ".join(f"{k}={v}" for k, v in r["config"]["sam"].items() if v not in (None, [], "")),
+        "SAM         " + ("off (guitar only)" if r["config"]["guitar_only"] else ", ".join(f"{k}={v}" for k, v in r["config"]["sam"].items() if v not in (None, [], ""))),
         f"weights     {'all present' if not r['missing_weights'] else 'missing: ' + ', '.join(r['missing_weights'])}",
     ]
     if "sam_load" in r:
@@ -329,10 +330,10 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("songs", nargs="+", type=Path)
     sp.add_argument("--out", type=Path, default=REPO_ROOT / "results", help="output folder (default: results/)")
     sp.add_argument("--no-guitar", action="store_true", help="ukulele only")
-    sp.add_argument("--ukulele", action="store_true", help="also extract ukulele (SAM Audio)")
-    sp.add_argument("--split", action="store_true", help="split guitar into electric/acoustic (SAM Audio)")
-    sp.add_argument("--hq", action="store_true", help="HQ guitar: weighted average of RoFormer and Demucs")
-    sp.add_argument("--preclean", action="store_true", help="remove vocals before the guitar model")
+    sp.add_argument("--ukulele", action="store_true", help="parked: also extract ukulele (SAM Audio)")
+    sp.add_argument("--split", action="store_true", help="parked: split guitar into electric/acoustic (SAM Audio)")
+    sp.add_argument("--hq", action="store_true", help="parked: HQ guitar: weighted average of RoFormer and Demucs")
+    sp.add_argument("--preclean", action="store_true", help="parked: remove vocals before the guitar model")
     sp.add_argument("--ukulele-source", choices=["guitar_family", "other"], help="override config")
     sp.add_argument("--sam-backend", choices=["remote", "torch", "mlx", "none"], help="override config")
     sp.add_argument("--device", choices=["auto", "cpu"], help="device for RoFormer/Demucs (default: auto)")

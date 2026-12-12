@@ -3,10 +3,11 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Job, ModelsInfo } from '../api'
 import { JobPage } from './JobPage'
-import { UploadPage } from './UploadPage'
+import { AddPage } from './AddPage'
 
 const models = (samAvailable: boolean): ModelsInfo => ({
   fake: false,
+  guitar_only: false,
   options: {
     guitar: { available: true, reason: null },
     hq: { available: true, reason: null },
@@ -80,19 +81,31 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('UploadPage', () => {
+describe('AddPage', () => {
+  it('shows no options or Colab import in guitar-only mode', async () => {
+    mockFetch({ '/api/models': { ...models(false), guitar_only: true }, '/api/jobs': { jobs: [] } })
+    render(
+      <MemoryRouter>
+        <AddPage />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText(/You get two stems/)).toBeTruthy()
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+    expect(screen.queryByText(/Colab/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Separate' })).toBeTruthy()
+  })
+
   it('disables ukulele and split with the reason when SAM is unavailable', async () => {
     mockFetch({ '/api/models': models(false), '/api/jobs': { jobs: [] } })
     render(
       <MemoryRouter>
-        <UploadPage />
+        <AddPage />
       </MemoryRouter>,
     )
     expect(await screen.findByTestId('sam-reason')).toHaveProperty('textContent', expect.stringContaining('Colab'))
     expect((screen.getByRole('checkbox', { name: /ukulele/i }) as HTMLInputElement).disabled).toBe(true)
     expect((screen.getByRole('checkbox', { name: /split/i }) as HTMLInputElement).disabled).toBe(true)
     expect((screen.getByRole('checkbox', { name: /^guitar/i }) as HTMLInputElement).checked).toBe(true)
-    expect(screen.getByText(/Nothing yet/)).toBeTruthy()
   })
 
   it('greys out HQ when the evaluation turned it off', async () => {
@@ -101,7 +114,7 @@ describe('UploadPage', () => {
     mockFetch({ '/api/models': m, '/api/jobs': { jobs: [] } })
     render(
       <MemoryRouter>
-        <UploadPage />
+        <AddPage />
       </MemoryRouter>,
     )
     const hq = (await screen.findByRole('checkbox', { name: /HQ guitar/i })) as HTMLInputElement
@@ -109,16 +122,15 @@ describe('UploadPage', () => {
     expect(screen.getByText(/did not beat the single model/)).toBeTruthy()
   })
 
-  it('offers ukulele and split when SAM is available, and lists recent jobs', async () => {
-    mockFetch({ '/api/models': models(true), '/api/jobs': { jobs: [job({ status: 'done', stage: 'done', progress: 1 })] } })
+  it('offers ukulele and split when SAM is available', async () => {
+    mockFetch({ '/api/models': models(true) })
     render(
       <MemoryRouter>
-        <UploadPage />
+        <AddPage />
       </MemoryRouter>,
     )
     await waitFor(() => expect((screen.getByRole('checkbox', { name: /ukulele/i }) as HTMLInputElement).disabled).toBe(false))
     expect(screen.queryByTestId('sam-reason')).toBeNull()
-    expect(await screen.findByText('My Song.mp3')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Separate' }) as HTMLButtonElement).disabled).toBe(true) // no file yet
   })
 })
@@ -154,7 +166,7 @@ describe('JobPage', () => {
     )
     expect(es.closed).toBe(true)
     expect(await screen.findByLabelText('Stem player')).toBeTruthy()
-    expect(screen.getAllByText(/^(Guitar|Electric guitar|Acoustic guitar|Rest of the mix)$/)).toHaveLength(4)
+    expect(screen.getAllByText(/^(Guitar|Electric guitar|Acoustic guitar|Rest of the mix)$/, { selector: '.stem-name span' })).toHaveLength(4)
     expect(screen.getByRole('link', { name: 'MP3 zip' }).getAttribute('href')).toBe('/m.zip')
     expect(screen.getByRole('button', { name: 'Play' })).toHaveProperty('disabled', true) // stems not loaded in jsdom
   })
@@ -171,6 +183,21 @@ describe('JobPage', () => {
     )
     expect(await screen.findByText('Ran out of memory while separating.')).toBeTruthy()
     expect(screen.getByText(/worker.log/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
+  })
+
+  it('explains a failure in plain words and keeps the raw error folded away', async () => {
+    vi.stubGlobal('EventSource', FakeEventSource)
+    mockFetch({ '/api/jobs/abcdefgh1234': job({ status: 'error', error: 'Separation failed: RuntimeError: bad tensor' }) })
+    render(
+      <MemoryRouter initialEntries={['/jobs/abcdefgh1234']}>
+        <Routes>
+          <Route path="/jobs/:id" element={<JobPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText(/Something went wrong while separating/)).toBeTruthy()
+    expect(screen.getByText(/bad tensor/).closest('details')?.open).toBe(false)
   })
 
   it('says when a job is gone', async () => {

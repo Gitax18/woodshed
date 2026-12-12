@@ -4,7 +4,10 @@
 > Places where the code deliberately differs from this plan, and why, are in [DECISIONS.md](DECISIONS.md).
 > If the two disagree, DECISIONS.md wins.
 >
-> **Main change since approval (D15–D19):** the models run on **Google Colab's free tier** (a T4) in a
+> **Where the project is now (D42, D43, 2026-12-11): guitar only, on the Mac.** One model, two stems (guitar, rest). Ukulele,
+> the split, HQ, SAM, Colab and the GPU service below are parked.
+>
+> **Earlier change (D15–D19):** the models run on **Google Colab's free tier** (a T4) in a
 > notebook (`notebooks/colab.ipynb`), as batch jobs whose results the web app imports. Colab's free tier
 > doesn't allow serving the plan's SAM HTTP endpoint, so the Modal/remote GPU service below is now the
 > optional paid path. M0's SAM measurements are taken on the T4 instead of an L4.

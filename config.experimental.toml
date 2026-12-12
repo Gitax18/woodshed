@@ -1,0 +1,6 @@
+# Profile that turns the parked features back on (ukulele, acoustic/electric split, HQ, vocal pre-clean).
+# The user rejected them by ear (DECISIONS D42); they are kept for experiments and their tests.
+# Use it with GI_PROFILE=experimental or `--profile experimental`. SAM needs a CUDA GPU (see MODELS.md).
+
+[pipeline]
+guitar_only = false
