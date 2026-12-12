@@ -64,5 +64,17 @@ backend/app/jobs         job store (SQLite), runner (shared by CLI and worker), 
 backend/app/worker.py    job worker + TTL sweeper;  scripts/dev.py runs API + worker + Vite (make dev)
 frontend/                React app: pages/ (library, add, song, help), components/ (player), audio/engine.ts
 scripts/fetch_models.py  weight downloader with SHA-256 manifest
-docs/index.html          landing page, self-contained (GitHub Pages: branch main, folder /docs)
+docs/index.html          landing page, self-contained; deployed to Vercel (vercel.json)
 ```
+
+## Deploying the landing page to Vercel
+
+Only the static landing page is deployed. The app itself needs a long-running worker, the models and several GB
+of memory, so it runs on your own computer.
+
+1. On https://vercel.com/new, import `Gitax18/woodshed`.
+2. Keep the defaults (root directory = the repository root) and deploy. `vercel.json` copies `docs/index.html` and
+   `docs/assets/` into `public/`; nothing is installed or compiled.
+3. Every push to `main` then deploys again.
+
+Or from a terminal: `npx vercel` (preview), `npx vercel --prod`. `.vercelignore` limits the upload to the page.

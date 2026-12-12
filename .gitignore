@@ -19,3 +19,6 @@ frontend/dist/
 frontend/test-results/
 frontend/playwright-report/
 frontend/e2e/.tmp/
+
+# built by vercel.json from docs/
+/public/

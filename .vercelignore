@@ -1,0 +1,8 @@
+# Only the landing page goes to Vercel. An allowlist: a `vercel` upload from this folder must never include
+# songs, job data, model weights or .env files. The app itself can't run there (worker + models).
+*
+!vercel.json
+!docs
+!docs/index.html
+!docs/assets
+!docs/assets/**
