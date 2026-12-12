@@ -27,7 +27,8 @@ removed experiments: git log, and [DECISIONS.md](DECISIONS.md) D48.
 - [x] Chords of the guitar stem, with a confidence per chord (D49).
 - [ ] Judge the chords by ear; then adjust the confidence thresholds (`app/chords/segments.py`).
 - [ ] Better guitar quality: a better source file, then newer guitar models. Judge by ear.
-- [ ] Read the becruily model card licence; add a LICENSE file to the repo.
+- [x] MIT LICENSE for the code.
+- [ ] Read the becruily model card licence (and the chord weights question, MODELS.md).
 - [ ] Listen for drift and clicks in the player; try Safari.
 
 ## Known gaps

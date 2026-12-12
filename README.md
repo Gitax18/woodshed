@@ -220,16 +220,20 @@ The web server never loads the model; one worker process does, so the app stays 
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md), [docs/DECISIONS.md](docs/DECISIONS.md), [MODELS.md](MODELS.md) and
 [DESIGN.md](DESIGN.md).
 
-## Limitations and licence
+## Limitations
 
 - Separation is not perfect: other instruments can bleed into the guitar, and quiet parts can be lost.
 - Chords are a model's guesses. Their accuracy on separated guitar has not been measured here. Chord changes are
   not snapped to beats.
 - Chords are optional: to leave them out, install with `uv sync --extra models`.
 - The app has no accounts and listens only on your own machine.
-- This repository has no licence file yet. The licence of the guitar model's weights is not confirmed either
-  (see [MODELS.md](MODELS.md)), nor that of the chord model's weights; check both before you distribute anything.
 - Only separate music you have the right to use.
+
+## Licence
+
+The code in this repository is under the [MIT licence](LICENSE). That does not cover the models: the licences of the
+guitar model's and the chord model's weights are not confirmed (see [MODELS.md](MODELS.md)), so check them before you
+distribute or sell anything that uses them. The Geist font keeps [its own licence](docs/assets/geist-LICENSE.txt).
 
 ## Credits
 
