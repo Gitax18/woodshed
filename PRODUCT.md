@@ -38,8 +38,8 @@ copy (natively on a Mac, or with Docker elsewhere).
 - Player: a guitar On / Off / Only switch and a volume slider per stem; 50–100 % speed without pitch change; A–B loop;
   keyboard shortcuts for all practice actions; speed, mix and loop remembered per song.
 - Output: each stem as WAV or MP3, or all of them as a zip.
-- Guitar only. Ukulele, the acoustic/electric split, HQ, vocal pre-clean and SAM Audio are parked
-  (`docs/DECISIONS.md` D42).
+- Guitar only: the guitar and the rest of the mix. Ukulele, the acoustic/electric split, HQ, vocal pre-clean and
+  SAM Audio were rejected by ear and removed (DECISIONS D48).
 - One model, becruily's Mel-Band RoFormer guitar model. Its license is not confirmed (`MODELS.md`); settle that
   before a public release.
 - On an M5 MacBook Air, separation took about 1.5 times the clip's length (measured on 30 seconds of a song).

@@ -26,11 +26,6 @@ export function StemTrack({ stem, peaks, duration, media, mix, audible, onMix, .
         <div className="stem-name">
           <span>{label}</span>
           {!audible && <span className="badge">silent</span>}
-          {stem.name === 'ukulele' && (
-            <span className="badge" title="Ukulele separation hasn't been evaluated yet (M3)">
-              experimental
-            </span>
-          )}
           {stem.clipped && (
             <span className="badge badge-warn" title={`Peak level ${stem.peak_abs}: the file may clip`}>
               clips

@@ -9,7 +9,7 @@
 
 import { stemLabel } from '../api'
 
-export interface StemSource {
+interface StemSource {
   name: string
   url: string
 }
@@ -44,7 +44,7 @@ export type GuitarMode = 'on' | 'off' | 'only'
 export const GUITAR_MODES: readonly GuitarMode[] = ['on', 'off', 'only']
 const BACKING = 'rest' // every other stem belongs to the switch
 
-export interface DriftStats {
+interface DriftStats {
   maxMs: number
   meanMs: number
   samples: number
@@ -72,7 +72,7 @@ export type MediaLike = Pick<
   | 'removeAttribute'
 >
 
-export interface EngineDeps {
+interface EngineDeps {
   createMedia?: () => MediaLike
   createContext?: () => AudioContext | null
   now?: () => number
@@ -81,10 +81,10 @@ export interface EngineDeps {
 
 export const MIN_RATE = 0.5
 export const MAX_RATE = 1.0
-export const TICK_MS = 100
+const TICK_MS = 100
 export const NUDGE_FROM_S = 0.015 // below this, leave the element alone
 export const SEEK_FROM_S = 0.06 // above this, seek instead of nudging
-export const MAX_NUDGE = 0.03 // at most ±3 % of the base rate
+const MAX_NUDGE = 0.03 // at most ±3 % of the base rate
 const SETTLE_MS = 400 // after a seek/play, give the elements this long before measuring drift
 const MIN_LOOP_S = 0.2
 const DEFAULT_MIX: StemMix = { volume: 1, muted: false, solo: false }
@@ -117,7 +117,7 @@ export function guitarMode(mix: Record<string, StemMix>): GuitarMode {
   return mix[BACKING] && !audible(BACKING) ? 'only' : 'on'
 }
 
-export function setPreservesPitch(el: MediaLike): void {
+function setPreservesPitch(el: MediaLike): void {
   const e = el as MediaLike & { webkitPreservesPitch?: boolean; mozPreservesPitch?: boolean }
   e.preservesPitch = true
   e.webkitPreservesPitch = true // Safari < 17

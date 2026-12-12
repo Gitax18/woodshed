@@ -1,7 +1,6 @@
 """Run the real msst code paths with randomly initialised weights (no downloads).
 
-Checks our wrapper against msst: config parsing, checkpoint loading (plain state dict and Demucs'
-{"state": ...} layout), the stem-name mapping and the vendored htdemucs_6s config.
+Checks our wrapper against msst: config parsing, checkpoint loading and the stem-name mapping.
 """
 
 import re
@@ -9,7 +8,6 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from app.config import REPO_ROOT
 from app.separators import OTHER
 from app.separators.msst import MsstSeparator
 
@@ -22,8 +20,8 @@ SR = 44100
 
 
 def tiny_roformer_config(tmp_path: Path, stem: str) -> Path:
-    """The vendored KJ vocal config, shrunk and retargeted to `stem`."""
-    text = (REPO_ROOT / "configs" / "config_vocals_mel_band_roformer_kj.yaml").read_text()
+    """data/roformer.yaml (a Mel-Band RoFormer config), shrunk and retargeted to `stem`."""
+    text = (Path(__file__).parent / "data" / "roformer.yaml").read_text()
     for pattern, repl in [
         (r"\n  dim: 384", "\n  dim: 32"), (r"\n  depth: 6", "\n  depth: 1"), (r"heads: 8", "heads: 2"),
         (r"dim_head: 64", "dim_head: 16"), (r"chunk_size: 352800", "chunk_size: 88200"),
@@ -128,17 +126,3 @@ def test_missing_checkpoint_points_to_fetch_models(tmp_path):
     with pytest.raises(FileNotFoundError, match="fetch-models"):
         sep.load()
 
-
-def test_htdemucs_6s_vendored_config(tmp_path, short_mix):
-    cfg = REPO_ROOT / "configs" / "config_htdemucs_6stems.yaml"
-    model, _ = get_model_from_config("htdemucs", str(cfg))
-    ckpt = tmp_path / "htdemucs_random.th"
-    torch.save({"state": model.state_dict()}, ckpt)  # Meta's .th files keep weights under "state"
-
-    sep = MsstSeparator("demucs", model_type="htdemucs", config=cfg, checkpoint=ckpt,
-                        stems={"guitar": "guitar"}, device="cpu")
-    sep.load()
-    assert set(sep._model.instruments) == {"drums", "bass", "other", "vocals", "guitar", "piano"}
-    out = sep.separate(short_mix, {"guitar"})
-    assert out["guitar"].shape == short_mix.shape and np.isfinite(out["guitar"]).all()
-    np.testing.assert_allclose(out["guitar"] + out[OTHER], short_mix, atol=1e-5)

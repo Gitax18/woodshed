@@ -356,3 +356,15 @@ facts come from search results and mirrors (marked V\* in MODELS.md).
   a positive value still expires them). `expires_at` is null then.
 - Look: "Factory colours", with Geist after the user asked for a more modern font. DESIGN.md holds the rules.
 - A song's finish is chosen by the browser (least used so far) and kept in localStorage, like its loop and speed.
+
+## D48: The parked features were removed (2026-12-12)
+
+At the user's request, everything D42 had parked was deleted rather than kept behind a profile: ukulele, the
+electric/acoustic split, HQ, vocal pre-clean, SAM Audio and its GPU service, Colab and Kaggle, the M0 spike,
+the M3 evaluation, the result-zip import, config profiles, `docs/PLAN.md`, and the Demucs, torchaudio and MLX
+dependencies. The last commit that has them is `8440f04`.
+
+- Entries above that describe those features are history. D42's "kept and tested" no longer applies.
+- The schema is unchanged: the `options` and `source` columns of the jobs table are now unused.
+- `job.json` keeps `format`/`version`; it no longer has `options` or `profile`.
+- A new model still goes through `config.toml` and `separators/registry.py`.

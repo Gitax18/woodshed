@@ -155,8 +155,8 @@ On a Mac, install natively instead: containers cannot use the Apple GPU.
 |---|---|---|
 | Computer | MacBook Air M5, 16 GB, macOS 26.6 | An 8 GB Mac has not been tried |
 | Memory | Model peaked at about 3.3 GB | GPU use is capped at 7 GB (`mps_limit_gb` in `config.toml`) |
-| Disk, install | about 1.4 GB | Python packages 1.2 GB, web packages 140 MB, model 45 MB |
-| Disk, Docker | image of about 2.4–2.6 GB | |
+| Disk, install | about 1.1 GB | Python packages 900 MB, web packages 140 MB, model 45 MB |
+| Disk, Docker | image of about 2.3 GB | measured on the Arm build |
 | Software | Python 3.11–3.13, Node 22+, ffmpeg, [uv](https://docs.astral.sh/uv/) | uv installs Python if you lack it |
 | Browser | Chromium-based | Firefox and Safari have not been tried |
 

@@ -1,6 +1,6 @@
 """Where a job's files live. One flat folder per job, the same layout `gi separate` writes:
 
-    data/jobs/<id>/input.<ext>             the upload (absent for imported jobs)
+    data/jobs/<id>/input.<ext>             the upload
     data/jobs/<id>/job.json                result manifest (app.jobs.runner, format guitar-isolator-result)
     data/jobs/<id>/<stem>.wav|.mp3         stems (24-bit WAV, 192 kbps MP3)
     data/jobs/<id>/<stem>.peaks.json       waveform peaks for the player
@@ -17,10 +17,10 @@ import secrets
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..pipeline.run import ACOUSTIC, ELECTRIC, GUITAR, REST, UKULELE
+from ..pipeline import GUITAR, REST
 
 JOB_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,32}$")
-STEM_NAMES = frozenset({GUITAR, ELECTRIC, ACOUSTIC, UKULELE, REST})
+STEM_NAMES = frozenset({GUITAR, REST})
 FORMATS = frozenset({"wav", "mp3"})
 INPUT_SUFFIXES = frozenset({".mp3", ".wav", ".flac", ".m4a", ".mp4", ".aac"})
 MANIFEST = "job.json"

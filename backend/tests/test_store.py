@@ -8,17 +8,14 @@ from app.jobs.store import JobStore
 
 
 def make(store: JobStore, n: int, start: float = 1000.0, prefix: str = "job") -> list[str]:
-    return [store.create(f"{prefix}{i:05d}", options={"guitar": True}, source="upload", filename=f"s{i}.mp3",
-                         now=start + i)["id"] for i in range(n)]
+    return [store.create(f"{prefix}{i:05d}", filename=f"s{i}.mp3", now=start + i)["id"] for i in range(n)]
 
 
 def test_create_get_and_schema_version(tmp_path):
     store = JobStore(tmp_path / "db.sqlite3")
-    job = store.create("abcdefgh", options={"guitar": True, "split": False}, source="upload", filename="a.mp3")
-    assert job["status"] == "queued" and job["options"] == {"guitar": True, "split": False}
+    job = store.create("abcdefgh", filename="a.mp3", duration_s=2.5)
+    assert job["status"] == "queued" and job["filename"] == "a.mp3" and job["duration_s"] == 2.5
     assert job["result"] is None and job["cancel_requested"] is False and job["attempts"] == 0
-    imported = store.create("ijklmnop", options={}, source="import", filename="b", status="done", result={"x": 1})
-    assert imported["progress"] == 1 and imported["finished_at"] and imported["result"] == {"x": 1}
     JobStore(tmp_path / "db.sqlite3")   # re-opening doesn't re-run migrations
     conn = connect(tmp_path / "db.sqlite3")
     assert conn.execute("PRAGMA user_version").fetchone()[0] == 1

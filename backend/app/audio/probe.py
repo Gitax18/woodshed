@@ -15,7 +15,7 @@ ALLOWED_CODECS = {"mp3", "flac", "aac", "alac"}
 
 
 class AudioValidationError(ValueError):
-    """Raised when an upload is not acceptable. `code` maps to an HTTP status in M1."""
+    """Raised when an upload is not acceptable. `code` maps to an HTTP status."""
 
     def __init__(self, code: str, message: str):
         super().__init__(message)
@@ -27,9 +27,6 @@ class ProbeResult:
     format_name: str
     codec_name: str
     duration_s: float
-    sample_rate: int
-    channels: int
-    size_bytes: int
 
 
 def probe(path: str | os.PathLike[str]) -> ProbeResult:
@@ -55,9 +52,6 @@ def probe(path: str | os.PathLike[str]) -> ProbeResult:
         format_name=fmt.get("format_name", ""),
         codec_name=stream.get("codec_name", ""),
         duration_s=duration_s,
-        sample_rate=int(stream.get("sample_rate") or 0),
-        channels=int(stream.get("channels") or 0),
-        size_bytes=path.stat().st_size,
     )
 
 

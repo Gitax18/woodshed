@@ -1,6 +1,6 @@
 """The job queue: one SQLite table (app/db.py), shared by the API and the worker process.
 
-Status flow:  queued -> running -> done | error | cancelled      (imports are created as done)
+Status flow:  queued -> running -> done | error | cancelled
 The worker claims the oldest queued job with one atomic UPDATE ... RETURNING, so two workers can
 never take the same job. Progress lives in the row; the API's SSE endpoint polls it.
 """
@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from ..db import TERMINAL, connect, migrate
+from ..db import connect, migrate
 
 Job = dict[str, Any]
 
@@ -24,7 +24,6 @@ def _row(row: sqlite3.Row | None) -> Job | None:
     if row is None:
         return None
     job = dict(row)
-    job["options"] = json.loads(job["options"]) if job["options"] else {}
     job["result"] = json.loads(job["result"]) if job["result"] else None
     job["cancel_requested"] = bool(job["cancel_requested"])
     return job
@@ -45,18 +44,14 @@ class JobStore:
             conn.close()
 
     # -- create / read ------------------------------------------------------------------------
-    def create(self, job_id: str, *, options: dict[str, Any], source: str, filename: str,
-               status: str = "queued", duration_s: float | None = None, result: dict[str, Any] | None = None,
-               now: float | None = None) -> Job:
+    def create(self, job_id: str, *, filename: str, duration_s: float | None = None, now: float | None = None) -> Job:
         now = time.time() if now is None else now
-        finished = now if status in TERMINAL else None
-        progress, stage = (1.0, "done") if status == "done" else (0.0, "")
         with self._conn() as conn:
+            # `options` and `source` are columns of schema v1 that nothing reads; NOT NULL, so fill them
             conn.execute(
-                "INSERT INTO jobs (id, status, stage, progress, options, source, filename, duration_s, "
-                "created_at, finished_at, result) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (job_id, status, stage, progress, json.dumps(options), source, filename[:200], duration_s, now,
-                 finished, json.dumps(result) if result is not None else None),
+                "INSERT INTO jobs (id, status, options, source, filename, duration_s, created_at) "
+                "VALUES (?, 'queued', '{}', 'upload', ?, ?, ?)",
+                (job_id, filename[:200], duration_s, now),
             )
         return self.get(job_id)  # type: ignore[return-value]
 
@@ -173,6 +168,6 @@ class JobStore:
                 "WHERE status = 'running' AND attempts < ? RETURNING id", (max_attempts,)).fetchall()]
             failed = [r[0] for r in conn.execute(
                 "UPDATE jobs SET status = 'error', finished_at = ?, "
-                "error = 'The worker stopped while running this job, twice. Try again, or with fewer options.' "
+                "error = 'The worker stopped while running this job, twice. Try again.' "
                 "WHERE status = 'running' RETURNING id", (now,)).fetchall()]
         return requeued, failed

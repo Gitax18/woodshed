@@ -1,4 +1,4 @@
-"""Mel-Band RoFormer / htdemucs models through ZFTurbo's MSST package (`msst` on PyPI, MIT)."""
+"""Mel-Band RoFormer models through ZFTurbo's MSST package (`msst` on PyPI, MIT)."""
 
 from __future__ import annotations
 
@@ -80,8 +80,8 @@ def _limit_mps_memory(limit_gb: float) -> None:
 class MsstSeparator(Separator):
     """Wraps `msst.Separator`. Device: msst picks CUDA, then MPS, then CPU; `device="cpu"` forces CPU.
 
-    `stems` maps the model's own stem names to ours, e.g. {"guitar": "guitar"}. Unmapped model
-    stems (e.g. htdemucs' drums/bass/...) end up in "other".
+    `stems` maps the model's own stem names to ours, e.g. {"Guitar": "guitar"}. Unmapped model
+    stems end up in "other".
     """
 
     def __init__(self, name: str, *, model_type: str, config: Path, checkpoint: Path,

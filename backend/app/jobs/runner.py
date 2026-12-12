@@ -1,9 +1,5 @@
-"""Separate one song and write its result folder. Shared by `gi separate`, the worker and (through
-the CLI) the Colab notebook, so every path produces the same layout (app/jobs/layout.py) and job.json.
-
-job.json (RESULT_FORMAT, RESULT_VERSION) is an interchange format: the web app imports folders/zips
-written here (app/jobs/importer.py). Fields may be added; renaming or removing one bumps the version.
-"""
+"""Separate one song and write its result folder (layout: app/jobs/layout.py, manifest: job.json).
+Shared by `gi separate` and the worker."""
 
 from __future__ import annotations
 
@@ -22,8 +18,7 @@ from ..audio import peaks as peaks_mod
 from ..audio.io import decode, encode_mp3, write_wav
 from ..audio.probe import validate
 from ..config import AppConfig
-from ..pipeline import PipelineOptions, run_pipeline
-from ..pipeline.run import GUITAR, REST, UKULELE
+from ..pipeline import GUITAR, REST, run_pipeline
 from ..profiling import PeakMemory, Timer
 from ..separators import Registry
 
@@ -42,14 +37,13 @@ def _noop(_: float, __: str) -> None:
     pass
 
 
-def process(song: Path, out_dir: Path, opts: PipelineOptions, registry: Registry, cfg: AppConfig, *,
-            progress: Progress | None = None, mp3: bool = True, peaks: bool = True, zip_path: Path | None = None,
+def process(song: Path, out_dir: Path, registry: Registry, cfg: AppConfig, *,
+            progress: Progress | None = None, mp3: bool = True, zip_path: Path | None = None,
             max_seconds: float | None = None, env: dict[str, Any] | None = None, fake: bool = False,
             source_name: str | None = None) -> dict[str, Any]:
-    """Validate, decode, run the pipeline, write stems + job.json (+ zip). Returns the manifest.
+    """Validate, decode, separate, write stems + job.json (+ zip). Returns the manifest.
 
-    Raises AudioValidationError for unacceptable input, SamUnavailable when SAM is needed but off,
-    and whatever the progress callback raises (JobCancelled).
+    Raises AudioValidationError for unacceptable input, and whatever the progress callback raises (JobCancelled).
     """
     report = progress or _noop
     limits = cfg.raw.get("audio", {})
@@ -60,13 +54,11 @@ def process(song: Path, out_dir: Path, opts: PipelineOptions, registry: Registry
     mix = decode(song, sr, max_seconds=max_seconds)
     duration = mix.shape[1] / sr
 
-    def pipeline_progress(frac: float, stage: str) -> None:
-        report(SEPARATION_SHARE * frac, "encoding" if stage == "done" else stage)
-
+    model = cfg.guitar_model
+    report(0.0, "guitar")
     with PeakMemory() as mem, Timer() as timer:
-        result = run_pipeline(mix, opts, registry, progress=pipeline_progress)
-    stems = result.stems
-    partition_error = float(np.abs(sum(stems[k] for k in (GUITAR, UKULELE, REST) if k in stems) - mix).max())
+        stems = run_pipeline(mix, registry.get(model), progress=lambda f: report(SEPARATION_SHARE * f, "guitar"))
+    partition_error = float(np.abs(stems[GUITAR] + stems[REST] - mix).max())
 
     out_dir.mkdir(parents=True, exist_ok=True)
     files = []
@@ -77,8 +69,7 @@ def process(song: Path, out_dir: Path, opts: PipelineOptions, registry: Registry
         entry: dict[str, Any] = {"name": name, "wav": wav.name, "peak_abs": round(peak, 4), "clipped": peak > 1.0}
         if mp3:
             entry["mp3"] = encode_mp3(wav, out_dir / f"{name}.mp3").name
-        if peaks:
-            entry["peaks"] = peaks_mod.write(out_dir / f"{name}.peaks.json", audio, sr).name
+        entry["peaks"] = peaks_mod.write(out_dir / f"{name}.peaks.json", audio, sr).name
         files.append(entry)
 
     manifest = {
@@ -86,10 +77,8 @@ def process(song: Path, out_dir: Path, opts: PipelineOptions, registry: Registry
         "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "source": {"file": source_name or song.name, "format": probed.format_name, "codec": probed.codec_name,
                    "duration_s": round(probed.duration_s, 2)},
-        "processed_s": round(duration, 2), "sample_rate": sr, "profile": cfg.profile, "fake": bool(fake),
-        "options": opts.to_dict(), "stems": files,
-        "stages": [{"name": s.name, "model": s.model, "seconds": round(result.timings_s.get(s.name, 0.0), 2)}
-                   for s in result.stages],
+        "processed_s": round(duration, 2), "sample_rate": sr, "fake": bool(fake), "stems": files,
+        "stages": [{"name": GUITAR, "model": model, "seconds": round(timer.seconds, 2)}],
         "total_s": round(timer.seconds, 2), "rtf": round(timer.seconds / duration, 3) if duration else None,
         "memory": mem.report.to_dict(), "partition_error": partition_error,
         "environment": env or {},

@@ -12,8 +12,7 @@ SR = 44100
 
 @pytest.fixture(scope="session")
 def cfg():
-    """The config with the parked features on, so their code stays tested. test_guitar_only.py tests the default."""
-    return load_config(profile="experimental")
+    return load_config()
 
 
 def make_mix(seconds: float = 6.0, sr: int = SR, seed: int = 0) -> np.ndarray:
@@ -38,7 +37,7 @@ def ffmpeg_tone(path: Path, seconds: float, codec_args: list[str], channels: int
     return path
 
 
-# --- M1: web app fixtures ------------------------------------------------------------------------
+# --- web app fixtures ------------------------------------------------------------------------
 
 @pytest.fixture(scope="session")
 def song_mp3(tmp_path_factory) -> Path:

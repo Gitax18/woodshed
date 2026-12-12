@@ -1,16 +1,15 @@
-# Model registry and pipeline defaults.
-# Paths are relative to the repo root. Environment variables of the form ${NAME} are expanded.
+# Model registry and app settings. Paths are relative to the repo root.
 # Every checkpoint below is documented (source, license, verification status) in MODELS.md.
 
 [audio]
-sample_rate = 44100          # the pipeline always works at 44.1 kHz stereo float32
+sample_rate = 44100          # audio is always processed at 44.1 kHz stereo float32
 max_duration_s = 600
 max_upload_mb = 100
 
 # ---------------------------------------------------------------------------------------------
-# Models. kind = "msst" | "sam" | "ensemble" | "fake"
-# "stems" maps the model's own stem name -> our canonical stem name. Each separator returns its
-# mapped stems plus "other" = input - sum(mapped stems), so every call is an exact partition.
+# Models. kind = "msst" | "fake"
+# "stems" maps the model's own stem name -> our stem name. A separator returns its mapped stems plus
+# "other" = input - sum(mapped stems), so every call is an exact partition.
 # ---------------------------------------------------------------------------------------------
 
 [models.roformer_guitar_becruily]
@@ -26,95 +25,23 @@ files = [
   { url = "hf://becruily/mel-band-roformer-guitar/becruily_guitar.ckpt", path = "models/becruily_guitar/becruily_guitar.ckpt" },
 ]
 
-[models.demucs_6s]
-kind = "msst"
-model_type = "htdemucs"
-config = "configs/config_htdemucs_6stems.yaml"
-checkpoint = "models/htdemucs_6s/5c90dfd2-34c22ccb.th"
-stems = { guitar = "guitar" }
-device = "auto"
-files = [
-  { url = "https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/5c90dfd2-34c22ccb.th", path = "models/htdemucs_6s/5c90dfd2-34c22ccb.th" },
-]
-
-[models.vocals_kj]
-kind = "msst"
-model_type = "mel_band_roformer"
-config = "configs/config_vocals_mel_band_roformer_kj.yaml"
-checkpoint = "models/vocals_kj/MelBandRoformer.ckpt"
-stems = { vocals = "vocals" }
-device = "auto"
-files = [
-  { url = "hf://KimberleyJSN/melbandroformer/MelBandRoformer.ckpt", path = "models/vocals_kj/MelBandRoformer.ckpt" },
-]
-
-[models.hq_guitar]
-kind = "ensemble"
-members = ["roformer_guitar_becruily", "demucs_6s"]
-weights = [0.6, 0.4]         # placeholder; M3 grid search sets the real values
-target = "guitar"
-
-[models.sam_base]
-kind = "sam"
-# backend: "remote" (GPU service over HTTPS), "torch" (official code, CUDA box),
-#          "mlx" (mlx-audio port, Apple Silicon, experimental), or "none"
-backend = "${SAM_BACKEND:-remote}"
-model_id = "${SAM_MODEL_ID:-facebook/sam-audio-base}"   # gated: request access on Hugging Face first
-                                                        # (facebook/sam-audio-small needs less memory)
-remote_url = "${GPU_SERVICE_URL:-http://127.0.0.1:8001}"
-remote_token = "${GPU_SERVICE_TOKEN:-}"
-chunk_s = 20.0               # SAM sees mono 48 kHz windows of this length...
-overlap_s = 2.0              # ...crossfaded over this overlap (tuned in M0)
-min_chunk_s = 5.0            # on a GPU out-of-memory error the window is halved and retried, down to this
-# torch backend only:
-device = "cuda"
-dtype = "${SAM_DTYPE:-float32}"  # float32 (as in the official examples) | bfloat16 (about half the memory;
-                                 # what community reports use) | float16 (reported to break separation) | auto
-drop_modules = []            # top-level submodules to delete after loading, to save memory, e.g. the span
-                             # predictor when predict_spans = false. Names: see `python -m app.cli doctor --sam`
-load_kwargs = {}             # extra keyword arguments for SAMAudio.from_pretrained ("none" -> None)
-output_mode = "mask"         # "mask": SAM output -> soft T-F mask applied to the stereo input (exact partition)
-                             # "raw":  SAM's own mono 48 kHz codec output, resampled (for comparison)
-reranking_candidates = 1
-predict_spans = false
-prompts = { ukulele = "ukulele", electric_guitar = "electric guitar", acoustic_guitar = "acoustic guitar", guitar = "guitar" }
-
-# Stand-ins with no weights: used by tests and `spike --fake` to exercise the plumbing.
+# Stand-in with no weights, used by `make dev-fake` and the tests.
 [models.fake_guitar]
 kind = "fake"
 bands = { guitar = [80.0, 5000.0] }
-
-[models.fake_vocals]
-kind = "fake"
-bands = { vocals = [300.0, 3400.0] }
-
-[models.fake_sam]
-kind = "fake"
-bands = { ukulele = [250.0, 2000.0], electric_guitar = [1000.0, 6000.0], acoustic_guitar = [80.0, 1000.0], guitar = [80.0, 5000.0] }
 
 # ---------------------------------------------------------------------------------------------
 [memory]
 mps_limit_gb = 7.0           # most GPU memory one process may take on an Apple GPU (it shares the Mac's RAM).
                              # Past it, the job fails with an error instead of slowing the Mac. 0 = no limit
 
-# ---------------------------------------------------------------------------------------------
 [pipeline]
-guitar_only = true               # the app makes two stems: guitar and the rest of the mix. Everything else below
-                                 # (HQ, pre-clean, SAM) is parked: `--profile experimental` turns it on (DECISIONS D42)
 guitar_model = "roformer_guitar_becruily"
-hq_model = "hq_guitar"           # "" turns HQ mode off (what an M3 "drop HQ" verdict sets)
-preclean_model = "vocals_kj"
-sam_model = "sam_base"
-ukulele_source = "guitar_family"   # "guitar_family": SAM looks for ukulele inside the guitar stem
-                                   # "other": inside everything the guitar model did NOT take
-split_prompt = "electric_guitar"   # SAM extracts this; the remainder of the guitar stem is acoustic
-unload_between_stages = true
 
 [jobs]
 ttl_hours = 0                # 0: songs are kept until you delete them; else deleted this long after they end
 sweep_interval_s = 600       # how often the worker looks for expired jobs
 progress_interval_s = 0.5    # the worker writes progress at most this often
-max_import_mb = 2048         # largest Colab result zip accepted by POST /api/jobs/import
 
 [server]
 host = "127.0.0.1"           # local app: not reachable from other machines unless you change this

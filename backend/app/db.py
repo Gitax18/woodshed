@@ -10,7 +10,6 @@ import sqlite3
 from pathlib import Path
 
 STATUSES = ("queued", "running", "done", "error", "cancelled")
-TERMINAL = frozenset({"done", "error", "cancelled"})
 
 MIGRATIONS: list[str] = [
     # v1
@@ -21,7 +20,7 @@ MIGRATIONS: list[str] = [
         stage            TEXT NOT NULL DEFAULT '',
         progress         REAL NOT NULL DEFAULT 0,
         error            TEXT,
-        options          TEXT NOT NULL,          -- JSON: the user's choices (guitar, ukulele, split, hq, preclean)
+        options          TEXT NOT NULL,          -- unused since the app became guitar only
         source           TEXT NOT NULL CHECK (source IN ('upload', 'import')),
         filename         TEXT NOT NULL,          -- original file name, for display only
         duration_s       REAL,
@@ -30,7 +29,7 @@ MIGRATIONS: list[str] = [
         created_at       REAL NOT NULL,          -- unix seconds
         started_at       REAL,
         finished_at      REAL,
-        result           TEXT                    -- JSON: job.json without the environment block
+        result           TEXT                    -- JSON: job.json
     );
     CREATE INDEX jobs_queue ON jobs (status, created_at);
     """,

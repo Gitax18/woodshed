@@ -1,19 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ApiError, cancelJob, deleteJob, retryJob, formatTime, stageLabel, stemLabel, type Job } from '../api'
+import { ApiError, cancelJob, deleteJob, retryJob, formatTime, stageLabel } from '../api'
 import { Player } from '../components/Player'
 import { useJob } from '../hooks/useJob'
 import { finishFor, finishStyle, forgetFinish, songName } from '../ui/finishes'
 import { BackIcon, TrashIcon } from '../ui/icons'
-
-function optionSummary(job: Job): string {
-  const o = job.options
-  const parts = [o.guitar && (o.split ? 'guitar (electric + acoustic)' : 'guitar'), o.ukulele && 'ukulele']
-  const extras = [o.hq && 'HQ', o.preclean && 'vocals removed first']
-  return [parts.filter(Boolean).join(' + ') || job.stems.map((s) => stemLabel(s.name)).join(', '), ...extras.filter(Boolean)]
-    .filter(Boolean)
-    .join(' · ')
-}
 
 /** What went wrong and what to do, in place of the raw error the worker stored. */
 function explain(error: string): string {
@@ -115,8 +106,7 @@ export function JobPage() {
           )}
         </div>
         <p>
-          {formatTime(job.duration_s)} · {optionSummary(job)}
-          {job.source === 'import' && ' · imported'}
+          {formatTime(job.duration_s)} · guitar
           {job.result?.fake && ' · stand-in models'}
           {job.status === 'done' && job.expires_at && ` · kept until ${new Date(job.expires_at).toLocaleString()}`}
         </p>

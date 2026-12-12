@@ -163,13 +163,6 @@ progress::-moz-progress-bar { background: var(--accent); }
 .dropzone:hover, .dropzone-active { border-color: var(--accent); background: var(--info-bg); }
 .file-name { font-size: 1.15rem; font-weight: 600; overflow-wrap: anywhere; }
 .add-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem 1rem; }
-.options { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.25rem 1rem; }
-.options legend { font-weight: 600; }
-.options > p { grid-column: 1 / -1; }
-.option { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.4rem 0; cursor: pointer; }
-.option input { margin-top: 0.3rem; width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
-.option-text { display: grid; }
-.option-off { opacity: 0.6; cursor: default; }
 .upload-progress { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .upload-progress progress { flex: 1 1 200px; }
 .prose { max-width: 70ch; }

@@ -4,7 +4,7 @@
     GET /api/jobs/{id}/download.zip?format=wav|mp3              all stems + job.json; built once, then cached
 
 Stem names and formats come from allowlists (app/jobs/layout.py) and must be listed in the job's result,
-so no request path ever reaches the filesystem directly. The WAV zip is a valid import (POST /api/jobs/import).
+so no request path ever reaches the filesystem directly.
 """
 
 from __future__ import annotations

@@ -13,9 +13,6 @@ from ..jobs.layout import JobPaths, valid_job_id
 from ..jobs.store import Job, JobStore
 from ..settings import Settings
 
-# what a client may choose per job (PipelineOptions fields); everything else comes from config.toml
-CHOICES = ("guitar", "ukulele", "split", "hq", "preclean")
-
 
 def api_error(status: int, code: str, message: str) -> HTTPException:
     """Errors look like {"detail": {"code": "too_long", "message": "..."}} everywhere."""
@@ -58,9 +55,9 @@ def job_view(job: Job, settings: Settings) -> dict[str, Any]:
     base = f"/api/jobs/{job['id']}"
     view: dict[str, Any] = {
         "id": job["id"], "status": job["status"], "stage": job["stage"], "progress": round(job["progress"], 4),
-        "error": job["error"], "cancel_requested": job["cancel_requested"], "source": job["source"],
+        "error": job["error"], "cancel_requested": job["cancel_requested"],
         "filename": job["filename"],
-        "duration_s": job["duration_s"], "options": job["options"],
+        "duration_s": job["duration_s"],
         "created_at": iso(job["created_at"]), "started_at": iso(job["started_at"]),
         "finished_at": iso(job["finished_at"]),
         "expires_at": iso((job["finished_at"] or job["created_at"]) + settings.ttl_s) if settings.ttl_s > 0 else None,
@@ -79,6 +76,6 @@ def job_view(job: Job, settings: Settings) -> dict[str, Any]:
         view["downloads"] = {"wav": f"{base}/download.zip?format=wav"}
         if all(s["mp3_url"] for s in view["stems"]):
             view["downloads"]["mp3"] = f"{base}/download.zip?format=mp3"
-        view["result"] = {k: result.get(k) for k in ("processed_s", "total_s", "rtf", "fake", "profile", "stages",
+        view["result"] = {k: result.get(k) for k in ("processed_s", "total_s", "rtf", "fake", "stages",
                                                       "partition_error")}
     return view

@@ -4,16 +4,6 @@
 export type JobStatus = 'queued' | 'running' | 'done' | 'error' | 'cancelled'
 export const TERMINAL: readonly JobStatus[] = ['done', 'error', 'cancelled']
 
-export interface Options {
-  guitar: boolean
-  ukulele: boolean
-  split: boolean
-  hq: boolean
-  preclean: boolean
-}
-export type OptionName = keyof Options
-export const OPTION_NAMES: readonly OptionName[] = ['guitar', 'ukulele', 'split', 'hq', 'preclean']
-
 export interface Stem {
   name: string
   peak_abs: number | null
@@ -30,10 +20,8 @@ export interface Job {
   progress: number
   error: string | null
   cancel_requested: boolean
-  source: 'upload' | 'import'
   filename: string
   duration_s: number | null
-  options: Partial<Record<OptionName, boolean | null>>
   created_at: string
   started_at: string | null
   finished_at: string | null
@@ -46,24 +34,14 @@ export interface Job {
     total_s: number | null
     rtf: number | null
     fake: boolean | null
-    profile: string | null
     partition_error: number | null
   }
 }
 
-export interface OptionInfo {
-  available: boolean
-  reason: string | null
-}
-
 export interface ModelsInfo {
   fake: boolean
-  guitar_only: boolean // only guitar + rest of the mix: the other options are parked
-  options: Record<OptionName, OptionInfo>
-  defaults: Options
-  sam: { backend: string; available: boolean; reason: string | null }
   missing_weights: string[]
-  limits: { max_upload_mb: number; max_duration_s: number; max_import_mb: number; ttl_hours: number }
+  limits: { max_upload_mb: number; max_duration_s: number; ttl_hours: number }
 }
 
 export class ApiError extends Error {
@@ -120,11 +98,13 @@ export interface UploadHandle {
   abort: () => void
 }
 
-/** POST a multipart form with upload progress (fetch can't report it). onProgress gets 0..1. */
-export function postForm(url: string, form: FormData, onProgress?: (fraction: number) => void): UploadHandle {
+/** Upload a song, reporting progress (fetch can't). onProgress gets 0..1. */
+export function createJob(file: File, onProgress?: (fraction: number) => void): UploadHandle {
+  const form = new FormData()
+  form.append('file', file)
   const xhr = new XMLHttpRequest()
   const promise = new Promise<Job>((resolve, reject) => {
-    xhr.open('POST', url)
+    xhr.open('POST', '/api/jobs')
     xhr.setRequestHeader('Accept', 'application/json')
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total)
@@ -147,37 +127,18 @@ export function postForm(url: string, form: FormData, onProgress?: (fraction: nu
   return { promise, abort: () => xhr.abort() }
 }
 
-export function createJob(file: File, options: Options, onProgress?: (f: number) => void): UploadHandle {
-  const form = new FormData()
-  form.append('file', file)
-  for (const name of OPTION_NAMES) form.append(name, String(options[name]))
-  return postForm('/api/jobs', form, onProgress)
-}
-
-export function importZip(file: File, onProgress?: (f: number) => void): UploadHandle {
-  const form = new FormData()
-  form.append('file', file)
-  return postForm('/api/jobs/import', form, onProgress)
-}
-
 // --- display helpers ---------------------------------------------------------------------------
 
-export const STEM_LABELS: Record<string, string> = {
+const STEM_LABELS: Record<string, string> = {
   guitar: 'Guitar',
-  electric_guitar: 'Electric guitar',
-  acoustic_guitar: 'Acoustic guitar',
-  ukulele: 'Ukulele',
   rest: 'Rest of the mix',
 }
 
-export const STAGE_LABELS: Record<string, string> = {
+const STAGE_LABELS: Record<string, string> = {
   '': 'Waiting to start',
   starting: 'Starting',
   decoding: 'Reading the file',
-  vocal_removal: 'Removing vocals',
   guitar: 'Separating guitar',
-  ukulele: 'Finding the ukulele',
-  guitar_split: 'Splitting electric / acoustic',
   encoding: 'Writing stems',
   done: 'Done',
   cancelled: 'Cancelled',

@@ -4,8 +4,6 @@
 !uv.lock
 !README.md
 !config.toml
-!config.experimental.toml
-!configs
 !backend/app
 !scripts/fetch_models.py
 !frontend

@@ -9,13 +9,12 @@ from app.api.common import job_view
 from app.jobs.layout import JobPaths
 
 
-def queue(worker, song, job_id="job000001", options=None, filename="Test Song.mp3"):
+def queue(worker, song, job_id="job000001", filename="Test Song.mp3"):
     paths = JobPaths.for_job(worker.settings.jobs_dir, job_id)
     paths.root.mkdir(parents=True)
     if song is not None:
         shutil.copy(song, paths.input(".mp3"))
-    worker.store.create(job_id, options=options or {"guitar": True, "ukulele": True, "split": True},
-                        source="upload", filename=filename)
+    worker.store.create(job_id, filename=filename)
     return paths
 
 
@@ -25,7 +24,7 @@ def test_job_done(worker, song_mp3):
     job = worker.store.get("job000001")
     assert job["status"] == "done" and job["progress"] == 1 and job["error"] is None
     stems = [s["name"] for s in job["result"]["stems"]]
-    assert stems == ["guitar", "electric_guitar", "acoustic_guitar", "ukulele", "rest"]
+    assert stems == ["guitar", "rest"]
     for name in stems:
         assert paths.stem(name, "wav").is_file() and paths.stem(name, "mp3").is_file() and paths.peaks(name).is_file()
     assert job["result"]["source"]["file"] == "Test Song.mp3" and job["result"]["environment"] == {"test": True}
@@ -61,13 +60,10 @@ def test_bad_input_fails_with_log(worker, tmp_path):
     assert sorted(p.name for p in paths.root.iterdir()) == ["input.mp3", "worker.log"]
 
 
-def test_missing_input_and_bad_options(worker, song_mp3):
+def test_missing_input(worker):
     queue(worker, None)
     worker.run_once()
     assert "missing" in worker.store.get("job000001")["error"]
-    queue(worker, song_mp3, job_id="job000002", options={"guitar": False, "split": True})
-    worker.run_once()
-    assert "at least one target" in worker.store.get("job000002")["error"]
 
 
 def test_cancel_while_running(worker, song_mp3):

@@ -27,13 +27,11 @@ from .config import AppConfig, load_config
 from .jobs.layout import JobPaths, valid_job_id
 from .jobs.runner import JobCancelled, process
 from .jobs.store import Job, JobStore
-from .pipeline import PipelineOptions
-from .separators import Registry, SamUnavailable
+from .separators import Registry
 from .settings import Settings
 
 log = logging.getLogger("gi.worker")
 ORPHAN_AGE_S = 3600.0     # job folders with no row, older than this, are leftovers (crashed upload, deleted row)
-KEEP_ON_FAILURE = ("worker.log",)
 
 
 class WorkerStopping(Exception):
@@ -42,7 +40,7 @@ class WorkerStopping(Exception):
 
 def short_error(err: BaseException) -> str:
     """One readable line for the job row (the traceback goes to worker.log)."""
-    if isinstance(err, (AudioValidationError, SamUnavailable)):
+    if isinstance(err, AudioValidationError):
         return str(err)
     text = f"{type(err).__name__}: {err}"
     if "out of memory" in text.lower() or isinstance(err, MemoryError):
@@ -50,12 +48,12 @@ def short_error(err: BaseException) -> str:
     return f"Separation failed: {text}"[:300]
 
 
-def clear_outputs(paths: JobPaths, keep: tuple[str, ...] = ()) -> None:
-    """Delete everything a run wrote, but keep the uploaded input (and `keep`)."""
+def clear_outputs(paths: JobPaths) -> None:
+    """Delete everything a run wrote, but keep the uploaded input."""
     if not paths.root.is_dir():
         return
     for p in paths.root.iterdir():
-        if p.name.startswith("input.") or p.name in keep:
+        if p.name.startswith("input."):
             continue
         if p.is_dir() and not p.is_symlink():
             shutil.rmtree(p, ignore_errors=True)
@@ -110,15 +108,13 @@ class Worker:
         job_id = job["id"]
         paths = JobPaths.for_job(self.settings.jobs_dir, job_id)
         started = time.monotonic()
-        log.info("job %s: start (%s, options %s)", job_id, job["filename"], job["options"])
+        log.info("job %s: start (%s)", job_id, job["filename"])
         try:
             song = paths.find_input()
             if song is None:
                 raise FileNotFoundError("the uploaded file is missing")
-            opts = PipelineOptions.from_config(self.cfg, **job["options"])
-            opts.validate()
-            manifest = process(song, paths.root, opts, self.registry, self.cfg,
-                               progress=self._progress_writer(job_id), mp3=True, peaks=True,
+            manifest = process(song, paths.root, self.registry, self.cfg,
+                               progress=self._progress_writer(job_id), mp3=True,
                                env=self.environment(), fake=self.settings.fake, source_name=job["filename"])
         except JobCancelled:
             clear_outputs(paths)
@@ -196,13 +192,12 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m app.worker", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", help="config file (default: $GI_CONFIG or config.toml)")
-    ap.add_argument("--profile", help="config overlay (default: $GI_PROFILE)")
     ap.add_argument("--fake", action="store_true", help="weight-free stand-in models (also GI_FAKE=1)")
     ap.add_argument("--once", action="store_true", help="process at most one queued job, then exit")
     ap.add_argument("--data-dir", type=Path, help="override GI_DATA_DIR")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
-    cfg = load_config(args.config, profile=args.profile)
+    cfg = load_config(args.config)
     overrides: dict[str, Any] = {}
     if args.fake:
         overrides["fake"] = True

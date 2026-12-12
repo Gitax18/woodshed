@@ -1,14 +1,12 @@
-"""Download model weights listed under `files` in config.toml and record their SHA-256.
+"""Download the model weights listed under `files` in config.toml and record their SHA-256.
 
-    uv run python scripts/fetch_models.py               # what the app uses: the guitar model
-    uv run python scripts/fetch_models.py --all         # also the parked models (Demucs, vocals)
-    uv run python scripts/fetch_models.py --only demucs_6s
-    uv run python scripts/fetch_models.py --sam         # also pre-download gated SAM Audio (HF access + token)
+    uv run python scripts/fetch_models.py          # make fetch-models
+    uv run python scripts/fetch_models.py --force  # download again
 
-URLs: `hf://<owner>/<repo>/<filename>` (Hugging Face, uses your `hf auth login` / HF_TOKEN) or https://.
-Hashes go to models/manifest.json. On first download the hash is recorded ("trust on first use");
-afterwards a mismatch is an error. Copy the hashes into MODELS.md. Checkpoints are unpickled by
-torch when loaded (msst uses weights_only=False), so only fetch from the sources listed in MODELS.md.
+URLs are `hf://<owner>/<repo>/<filename>` (Hugging Face). Hashes go to models/manifest.json. On first
+download the hash is recorded ("trust on first use"); afterwards a mismatch is an error. Copy the hashes
+into MODELS.md. Checkpoints are unpickled by torch when loaded (msst uses weights_only=False), so only
+fetch from the sources listed in MODELS.md.
 """
 
 from __future__ import annotations
@@ -18,7 +16,6 @@ import hashlib
 import json
 import shutil
 import sys
-import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -33,25 +30,6 @@ def sha256_of(path: Path) -> str:
         for block in iter(lambda: fh.read(1 << 20), b""):
             h.update(block)
     return h.hexdigest()
-
-
-def download_https(url: str, dest: Path) -> None:
-    import httpx
-
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False, suffix=".part") as tmp:
-        tmp_path = Path(tmp.name)
-        with httpx.stream("GET", url, follow_redirects=True, timeout=httpx.Timeout(60.0)) as resp:
-            resp.raise_for_status()
-            total = int(resp.headers.get("content-length") or 0)
-            got = 0
-            for chunk in resp.iter_bytes(1 << 20):
-                tmp.write(chunk)
-                got += len(chunk)
-                if total:
-                    print(f"\r  {got / 1e6:7.1f} / {total / 1e6:.1f} MB", end="", flush=True)
-    print()
-    tmp_path.replace(dest)
 
 
 def download_hf(spec: str, dest: Path) -> None:
@@ -73,38 +51,19 @@ def download_hf(spec: str, dest: Path) -> None:
     shutil.copyfile(cached, dest)
 
 
-def fetch_sam(model_id: str) -> None:
-    from huggingface_hub import snapshot_download
-    from huggingface_hub.errors import GatedRepoError
-
-    try:
-        path = snapshot_download(model_id)
-    except GatedRepoError:
-        raise SystemExit(f"{model_id} is gated: request access at https://huggingface.co/{model_id}, "
-                         "then `hf auth login` (or set HF_TOKEN).") from None
-    print(f"SAM Audio checkpoint cached at {path}")
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config")
-    ap.add_argument("--profile", help="config profile, e.g. colab (default: $GI_PROFILE)")
-    ap.add_argument("--only", help="comma-separated model names")
-    ap.add_argument("--all", action="store_true", help="also the parked models (guitar_only in config.toml)")
     ap.add_argument("--force", action="store_true", help="re-download even if present")
-    ap.add_argument("--sam", action="store_true", help="also pre-download the SAM Audio checkpoint")
     args = ap.parse_args()
 
-    cfg = load_config(args.config, profile=args.profile)
+    cfg = load_config(args.config)
     manifest_path = cfg.path("models/manifest.json")
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
-    only = set(args.only.split(",")) if args.only else None
 
     failures = 0
-    for name, spec in (cfg.models if args.all or only else cfg.active_models).items():
-        if only and name not in only or not spec.get("files"):
-            continue
-        for item in spec["files"]:
+    for name, spec in cfg.models.items():
+        for item in spec.get("files", []):
             url, dest = item["url"], cfg.path(item["path"])
             key = item["path"]
             print(f"[{name}] {url}")
@@ -113,8 +72,6 @@ def main() -> int:
                     print("  already present")
                 elif url.startswith("hf://"):
                     download_hf(url[len("hf://"):], dest)
-                elif url.startswith("https://"):
-                    download_https(url, dest)
                 else:
                     raise SystemExit(f"unsupported URL scheme: {url}")
             except SystemExit:
@@ -137,9 +94,6 @@ def main() -> int:
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"\nWrote {manifest_path}. Copy new hashes into MODELS.md.")
-
-    if args.sam:
-        fetch_sam(cfg.model("sam_base")["model_id"])
     return 1 if failures else 0
 
 

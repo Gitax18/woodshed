@@ -1,4 +1,4 @@
-"""Small numpy DSP toolkit: resampling, STFT/iSTFT, soft masks."""
+"""Small numpy DSP toolkit: resampling and STFT/iSTFT."""
 
 from __future__ import annotations
 
@@ -64,22 +64,6 @@ def istft(spec: np.ndarray, n_fft: int, hop: int, length: int) -> np.ndarray:
     return fit_length(y[n_fft // 2 :], length)
 
 
-def soft_mask_extract(
-    mix: np.ndarray, target_est: np.ndarray, residual_est: np.ndarray,
-    n_fft: int = 4096, hop: int = 1024, power: float = 2.0,
-) -> np.ndarray:
-    """Turn (mono) target/residual estimates into a soft T-F mask and apply it to every channel of `mix`.
-
-    mix: (C, N); target_est, residual_est: (N,). Returns the (C, N) target; the caller takes
-    `mix - target` as the remainder, so target + remainder == mix exactly.
-    """
-    n = mix.shape[-1]
-    t = np.abs(stft(fit_length(target_est, n), n_fft, hop)) ** power
-    r = np.abs(stft(fit_length(residual_est, n), n_fft, hop)) ** power
-    mask = (t / (t + r + EPS)).astype(np.float32)
-    return np.stack([istft(stft(ch, n_fft, hop) * mask, n_fft, hop, n) for ch in mix]).astype(np.float32)
-
-
 def band_extract(x: np.ndarray, sr: int, lo_hz: float, hi_hz: float, n_fft: int = 2048, hop: int = 512) -> np.ndarray:
     """Brick-wall band-pass via STFT mask. (C, N) or (N,). Used by the weight-free stand-in models."""
     freqs = np.fft.rfftfreq(n_fft, 1.0 / sr)
@@ -87,7 +71,3 @@ def band_extract(x: np.ndarray, sr: int, lo_hz: float, hi_hz: float, n_fft: int 
     chans = x[None] if x.ndim == 1 else x
     out = np.stack([istft(stft(ch, n_fft, hop) * mask, n_fft, hop, x.shape[-1]) for ch in chans])
     return out[0] if x.ndim == 1 else out
-
-
-def energy_db(x: np.ndarray) -> float:
-    return float(10 * np.log10(np.mean(np.square(x, dtype=np.float64)) + EPS))

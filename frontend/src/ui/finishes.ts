@@ -2,7 +2,7 @@
 // paint: the chip; on: text on paint; ink: accent on light ground; lift: accent on dark ground.
 import type { CSSProperties } from 'react'
 
-export interface Finish {
+interface Finish {
   name: string
   paint: string
   on: string

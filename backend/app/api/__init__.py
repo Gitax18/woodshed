@@ -61,13 +61,12 @@ def create_app(settings: Settings | None = None, cfg: AppConfig | None = None,
     settings = settings or Settings.from_config(cfg)
     settings.jobs_dir.mkdir(parents=True, exist_ok=True)
 
-    app = FastAPI(title="Guitar Isolator", version="0.1.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
+    app = FastAPI(title="Woodshed", version="0.1.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.state.settings = settings
     app.state.cfg = cfg
     app.state.store = JobStore(settings.db_path)
     app.add_exception_handler(RequestValidationError, validation_error)  # type: ignore[arg-type]
-    app.add_middleware(BodySizeLimit, limits={"/api/jobs": settings.max_upload_bytes,
-                                              "/api/jobs/import": settings.max_import_bytes})
+    app.add_middleware(BodySizeLimit, limits={"/api/jobs": settings.max_upload_bytes})
 
     @app.get("/api/health")
     def health() -> dict[str, Any]:

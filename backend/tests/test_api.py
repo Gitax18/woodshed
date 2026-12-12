@@ -9,16 +9,14 @@ from dataclasses import replace
 
 import pytest
 from app.api import create_app
-from app.config import load_config
 from fastapi.testclient import TestClient
 
 from .conftest import ffmpeg_tone
 
 
-def upload(client, song, **options):
-    data = {k: str(v).lower() for k, v in options.items()}
+def upload(client, song):
     with open(song, "rb") as f:
-        return client.post("/api/jobs", files={"file": (song.name, f, "audio/mpeg")}, data=data)
+        return client.post("/api/jobs", files={"file": (song.name, f, "audio/mpeg")})
 
 
 def read_events(client, job_id):
@@ -38,21 +36,19 @@ def read_events(client, job_id):
 def test_health_and_models(client):
     assert client.get("/api/health").json() == {"ok": True, "fake": True}
     models = client.get("/api/models").json()
-    assert models["sam"]["available"] and models["options"]["ukulele"]["available"]
-    assert models["defaults"]["guitar"] is True and models["limits"]["max_upload_mb"] == 100
+    assert models["fake"] is True and models["missing_weights"] == [] and models["limits"]["max_upload_mb"] == 100
 
 
 def test_upload_process_serve_delete(client, worker, song_mp3, settings):
-    resp = upload(client, song_mp3, ukulele=True)
+    resp = upload(client, song_mp3)
     assert resp.status_code == 201, resp.text
     job = resp.json()
     assert job["status"] == "queued" and job["filename"] == "test song.mp3" and job["duration_s"] == pytest.approx(3, 0.1)
-    assert job["options"] == {"guitar": True, "ukulele": True, "split": False, "hq": False, "preclean": False}
     assert client.get(f"/api/jobs/{job['id']}/stems/guitar.wav").status_code == 409   # not done yet
 
     assert worker.run_once()
     job = client.get(f"/api/jobs/{job['id']}").json()
-    assert job["status"] == "done" and [s["name"] for s in job["stems"]] == ["guitar", "ukulele", "rest"]
+    assert job["status"] == "done" and [s["name"] for s in job["stems"]] == ["guitar", "rest"]
     assert job["result"]["fake"] is True
     assert [j["id"] for j in client.get("/api/jobs").json()["jobs"]] == [job["id"]]
 
@@ -65,7 +61,7 @@ def test_upload_process_serve_delete(client, worker, song_mp3, settings):
     peaks = client.get(stem["peaks_url"]).json()
     assert peaks["version"] == 1 and len(peaks["peaks"][0]) > 200
     assert client.get(f"/api/jobs/{job['id']}/stems/split.wav").status_code == 404
-    assert client.get(f"/api/jobs/{job['id']}/stems/electric_guitar.wav").status_code == 404  # not in this job
+    assert client.get(f"/api/jobs/{job['id']}/stems/drums.wav").status_code == 404
     assert client.get(f"/api/jobs/{job['id']}/stems/..%2Fjob.json").status_code == 404
 
     for fmt in ("wav", "mp3"):
@@ -73,8 +69,8 @@ def test_upload_process_serve_delete(client, worker, song_mp3, settings):
         assert resp.status_code == 200 and "test_song-stems" in resp.headers["content-disposition"]
         names = sorted(zipfile.ZipFile(io.BytesIO(resp.content)).namelist())
         assert names == sorted(f"test_song/{n}" for n in
-                               ["job.json", *(f"{s}.{fmt}" for s in ("guitar", "ukulele", "rest")),
-                                *(f"{s}.peaks.json" for s in ("guitar", "ukulele", "rest"))])
+                               ["job.json", *(f"{s}.{fmt}" for s in ("guitar", "rest")),
+                                *(f"{s}.peaks.json" for s in ("guitar", "rest"))])
     assert (settings.jobs_dir / job["id"] / "download-wav.zip").is_file()   # cached
     assert client.get(f"/api/jobs/{job['id']}/download.zip?format=flac").status_code == 422
 
@@ -88,7 +84,7 @@ def test_upload_process_serve_delete(client, worker, song_mp3, settings):
 
 
 def test_sse_progress_then_done(client, worker, song_mp3):
-    job_id = upload(client, song_mp3, split=True).json()["id"]
+    job_id = upload(client, song_mp3).json()["id"]
 
     def run():
         time.sleep(0.2)
@@ -103,7 +99,7 @@ def test_sse_progress_then_done(client, worker, song_mp3):
     fracs = [d["progress"] for e, d in events if e == "progress"]
     assert fracs == sorted(fracs)
     assert events[0][1]["status"] == "queued"
-    assert events[-1][1]["stems"][1]["name"] == "electric_guitar"
+    assert events[-1][1]["stems"][1]["name"] == "rest"
 
 
 def test_cancel(client, worker, song_mp3):
@@ -133,15 +129,6 @@ def test_failed_job_event(client, worker, tmp_path):
     assert client.get(f"/api/jobs/{job_id}").json()["status"] == "error"
 
 
-@pytest.mark.parametrize("options, message", [({"guitar": False}, "at least one target"),
-                                              ({"guitar": False, "ukulele": True, "split": True}, "split")])
-def test_bad_options(client, song_mp3, options, message, settings):
-    resp = upload(client, song_mp3, **options)
-    assert resp.status_code == 422 and resp.json()["detail"]["code"] == "bad_options"
-    assert message in resp.json()["detail"]["message"]
-    assert list(settings.jobs_dir.iterdir()) == []
-
-
 def test_upload_rejections(settings, cfg, tmp_path, song_mp3):
     def client_with(**overrides):
         return TestClient(create_app(replace(settings, **overrides), cfg))
@@ -162,63 +149,9 @@ def test_upload_rejections(settings, cfg, tmp_path, song_mp3):
     short = client_with(max_duration_s=1.0)
     resp = upload(short, song_mp3)
     assert resp.status_code == 422 and resp.json()["detail"]["code"] == "too_long"
-    resp = c.post("/api/jobs", data={"guitar": "true"})
+    resp = c.post("/api/jobs", data={"name": "x"})
     assert resp.status_code == 422 and resp.json()["detail"]["code"] == "bad_request"
     assert list(settings.jobs_dir.iterdir()) == []
-
-
-def test_sam_unavailable(settings, song_mp3, monkeypatch):
-    monkeypatch.setenv("SAM_BACKEND", "none")
-    cfg = load_config(profile="experimental")
-    c = TestClient(create_app(replace(settings, fake=False), cfg))
-    models = c.get("/api/models").json()
-    assert models["sam"] == {"backend": "none", "available": False, "reason": models["sam"]["reason"]}
-    assert "Colab" in models["sam"]["reason"] and models["options"]["split"]["available"] is False
-    resp = upload(c, song_mp3, ukulele=True)
-    assert resp.status_code == 422 and resp.json()["detail"]["code"] == "sam_unavailable"
-    assert upload(c, song_mp3).status_code == 201     # guitar alone doesn't need SAM
-
-
-def test_hq_off_in_config(settings, cfg, song_mp3):
-    """[pipeline] hq_model = "" (the M3 verdict "drop HQ") greys HQ out and refuses hq=true."""
-    off = replace(cfg, raw={**cfg.raw, "pipeline": {**cfg.pipeline, "hq_model": ""}})
-    c = TestClient(create_app(settings, off))
-    hq = c.get("/api/models").json()["options"]["hq"]
-    assert hq["available"] is False and "hq_model" in hq["reason"]
-    resp = upload(c, song_mp3, hq=True)
-    assert resp.status_code == 422 and resp.json()["detail"]["code"] == "bad_options"
-    assert upload(c, song_mp3).status_code == 201
-    assert TestClient(create_app(settings, cfg)).get("/api/models").json()["options"]["hq"]["available"] is True
-
-
-def test_remote_sam_probe_unreachable(settings, monkeypatch):
-    monkeypatch.setenv("SAM_BACKEND", "remote")
-    monkeypatch.setenv("GPU_SERVICE_URL", "http://127.0.0.1:9")   # nothing listens on the discard port
-    c = TestClient(create_app(replace(settings, fake=False), load_config(profile="experimental")))
-    sam = c.get("/api/models").json()["sam"]
-    assert sam["available"] is False and "not reachable" in sam["reason"]
-
-
-def test_import(client, cfg, tmp_path, song_mp3):
-    from app.jobs.runner import process
-    from app.pipeline import PipelineOptions
-    from app.separators import Registry
-
-    out = tmp_path / "Colab_Song"
-    process(song_mp3, out, PipelineOptions.from_config(cfg, split=True), Registry(cfg, fake=True), cfg,
-            mp3=False, peaks=False, zip_path=tmp_path / "Colab_Song.zip", fake=True, source_name="Colab Song.flac")
-    resp = client.post("/api/jobs/import", files={"file": ("Colab_Song.zip", (tmp_path / "Colab_Song.zip").read_bytes(),
-                                                           "application/zip")})
-    assert resp.status_code == 201, resp.text
-    job = resp.json()
-    assert job["status"] == "done" and job["source"] == "import" and job["filename"] == "Colab Song.flac"
-    assert job["options"]["split"] is True
-    assert [s["name"] for s in job["stems"]] == ["guitar", "electric_guitar", "acoustic_guitar", "rest"]
-    assert all(s["mp3_url"] and s["peaks_url"] for s in job["stems"])
-    assert client.get(job["stems"][0]["mp3_url"]).status_code == 200
-
-    resp = client.post("/api/jobs/import", files={"file": ("x.zip", b"nope", "application/zip")})
-    assert resp.status_code == 422 and resp.json()["detail"]["code"] == "bad_zip"
 
 
 def test_bad_job_ids(client):

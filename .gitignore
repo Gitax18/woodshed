@@ -6,16 +6,10 @@ __pycache__/
 # model weights and job data are never committed
 models/
 data/
-spike/out/
-spike/songs/
-eval/out/
-eval/sets/
-eval/testset/*/
-!eval/testset/README.md
 .env
 node_modules/
 frontend/dist/
-# separation output and uploaded songs (app.cli, Colab notebook)
+# separation output (app.cli) and local test songs
 results/
 songs_in/
 

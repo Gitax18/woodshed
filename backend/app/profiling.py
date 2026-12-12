@@ -1,8 +1,8 @@
-"""Peak memory measurement for the spike and eval: process RSS, MPS and CUDA allocations.
+"""Peak memory measurement for job.json: process RSS, MPS and CUDA allocations.
 
 On Apple Silicon, GPU (MPS) allocations live in unified memory and are not fully reflected in RSS,
 so `torch.mps.driver_allocated_memory()` is sampled alongside RSS. CUDA uses the allocator's
-exact peak counter. MLX memory shows up in RSS only (approximate).
+exact peak counter.
 """
 
 from __future__ import annotations

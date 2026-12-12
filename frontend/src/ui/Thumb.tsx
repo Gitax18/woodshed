@@ -5,7 +5,7 @@ import { fetchPeaks } from '../audio/peaks'
 const BARS = 44
 const cache = new Map<string, number[]>()
 
-export function reduce(data: number[], n = BARS): number[] {
+function reduce(data: number[], n = BARS): number[] {
   if (data.length === 0) return []
   const out = Array.from({ length: n }, (_, i) => {
     const from = Math.floor((i * data.length) / n)

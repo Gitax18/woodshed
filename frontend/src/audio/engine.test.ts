@@ -42,7 +42,7 @@ class FakeMedia {
   }
 }
 
-function setup(names = ['guitar', 'rest', 'ukulele'], durations?: number[]) {
+function setup(names = ['guitar', 'rest', 'bass'], durations?: number[]) {
   const media: FakeMedia[] = []
   let clock = 0
   let tick: () => void = () => undefined
@@ -137,9 +137,9 @@ describe('StemEngine', () => {
     expect(media[1].volume).toBe(0.4)
     engine.setGuitar('only')
     expect(media.map((m) => m.volume)).toEqual([1, 0, 1])
-    expect(engine.stats().gains).toEqual({ guitar: 1, rest: 0, ukulele: 1 })
+    expect(engine.stats().gains).toEqual({ guitar: 1, rest: 0, bass: 1 })
     engine.setGuitar('on')
-    engine.setMix('ukulele', { muted: true })
+    engine.setMix('bass', { muted: true })
     expect(media.map((m) => m.volume)).toEqual([1, 0.4, 0])
     engine.setMix('nope', { muted: true }) // unknown stems are ignored
   })

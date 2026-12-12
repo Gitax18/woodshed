@@ -21,7 +21,7 @@ function serve(jobs: Job[]) {
   const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     if (init?.method === 'DELETE') return new Response(null, { status: 204 })
     const body = String(input).startsWith('/api/models')
-      ? { fake: false, guitar_only: true, missing_weights: [], options: {}, defaults: {}, sam: { available: false }, limits: { max_upload_mb: 100, max_duration_s: 600, ttl_hours: 0 } }
+      ? { fake: false, missing_weights: [], limits: { max_upload_mb: 100, max_duration_s: 600, ttl_hours: 0 } }
       : { jobs }
     return new Response(JSON.stringify(body), { status: 200 })
   })

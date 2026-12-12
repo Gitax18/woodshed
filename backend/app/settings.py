@@ -2,7 +2,7 @@
 
     GI_DATA_DIR   where jobs live (default <repo>/data): data/jobs.sqlite3 and data/jobs/<id>/
     GI_FAKE=1     use weight-free stand-in models (run the whole app without downloads or a GPU)
-    GI_CONFIG / GI_PROFILE   which config file / profile (see app/config.py)
+    GI_CONFIG     which config file (see app/config.py)
 """
 
 from __future__ import annotations
@@ -23,7 +23,6 @@ class Settings:
     data_dir: Path
     max_upload_bytes: int = 100 * MB
     max_duration_s: float = 600.0
-    max_import_bytes: int = 2048 * MB
     ttl_hours: float = 24.0
     sweep_interval_s: float = 600.0
     progress_interval_s: float = 0.5   # worker: minimum time between progress writes
@@ -54,7 +53,6 @@ class Settings:
             data_dir=Path(data_dir).expanduser().resolve() if data_dir else REPO_ROOT / "data",
             max_upload_bytes=int(float(audio.get("max_upload_mb", 100)) * MB),
             max_duration_s=float(audio.get("max_duration_s", 600)),
-            max_import_bytes=int(float(jobs.get("max_import_mb", 2048)) * MB),
             ttl_hours=float(jobs.get("ttl_hours", 24)),
             sweep_interval_s=float(jobs.get("sweep_interval_s", 600)),
             progress_interval_s=float(jobs.get("progress_interval_s", 0.5)),

@@ -1,1 +1,1 @@
-"""Guitar & ukulele stem isolation: separation library, pipeline and (from M1) web API."""
+"""Woodshed: split a song into its guitar and the rest of the mix, for practice."""

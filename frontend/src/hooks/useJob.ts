@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, getJob, TERMINAL, type Job } from '../api'
 
-export interface JobState {
+interface JobState {
   job: Job | null
   error: ApiError | null
   setJob: (job: Job) => void
