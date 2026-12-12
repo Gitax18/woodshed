@@ -64,4 +64,5 @@ backend/app/jobs         job store (SQLite), runner (shared by CLI and worker), 
 backend/app/worker.py    job worker + TTL sweeper;  scripts/dev.py runs API + worker + Vite (make dev)
 frontend/                React app: pages/ (library, add, song, help), components/ (player), audio/engine.ts
 scripts/fetch_models.py  weight downloader with SHA-256 manifest
+docs/index.html          landing page, self-contained (GitHub Pages: branch main, folder /docs)
 ```
