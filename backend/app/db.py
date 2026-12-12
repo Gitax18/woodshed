@@ -33,6 +33,12 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX jobs_queue ON jobs (status, created_at);
     """,
+    # v2: chords of a finished job are a second, small piece of work (DECISIONS D49). NULL = nothing pending;
+    # the result itself is the file chords.json in the job folder.
+    """
+    ALTER TABLE jobs ADD COLUMN chords_status TEXT CHECK (chords_status IN ('queued', 'running', 'error'));
+    ALTER TABLE jobs ADD COLUMN chords_error TEXT;
+    """,
 ]
 
 

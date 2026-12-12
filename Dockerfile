@@ -22,7 +22,7 @@ COPY pyproject.toml uv.lock README.md ./
 # Versions come from uv.lock. torch is installed from TORCH_INDEX instead of PyPI, whose Linux wheels
 # pull in the NVIDIA libraries.
 RUN uv venv /opt/venv \
-    && uv export --frozen --no-emit-project --no-hashes --extra models -o /tmp/locked.txt \
+    && uv export --frozen --no-emit-project --no-hashes --extra models --extra chords -o /tmp/locked.txt \
     && uv pip install --index-url "$TORCH_INDEX" $(grep -E '^torch==' /tmp/locked.txt | cut -d' ' -f1 | sort -u)
 RUN grep -vE '^(torch|triton|nvidia-[a-z0-9-]+|cuda-[a-z0-9-]+)==' /tmp/locked.txt > /tmp/rest.txt \
     && uv pip install --no-deps -r /tmp/rest.txt \

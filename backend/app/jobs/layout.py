@@ -5,6 +5,7 @@
     data/jobs/<id>/<stem>.wav|.mp3         stems (24-bit WAV, 192 kbps MP3)
     data/jobs/<id>/<stem>.peaks.json       waveform peaks for the player
     data/jobs/<id>/download-<fmt>.zip      built on first download, then cached
+    data/jobs/<id>/chords.json             chords of the guitar stem, once asked for (app.chords)
     data/jobs/<id>/worker.log              traceback when a job fails
 
 Nothing here takes a path from the user: ids, stem names and formats are checked against allowlists.
@@ -58,6 +59,10 @@ class JobPaths:
     @property
     def manifest(self) -> Path:
         return self.root / MANIFEST
+
+    @property
+    def chords(self) -> Path:
+        return self.root / "chords.json"
 
     @property
     def log(self) -> Path:

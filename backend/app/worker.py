@@ -1,4 +1,5 @@
-"""The job worker: takes queued jobs from SQLite one at a time and separates them.
+"""The job worker: takes queued jobs from SQLite one at a time and separates them; then, when the player asks,
+names the chords of a guitar stem.
 
     python -m app.worker            # run until Ctrl+C (make worker; make dev starts it with the API)
     python -m app.worker --fake     # weight-free stand-in models (also GI_FAKE=1)
@@ -22,11 +23,13 @@ import traceback
 from pathlib import Path
 from typing import Any
 
+from . import chords
 from .audio.probe import AudioValidationError
 from .config import AppConfig, load_config
 from .jobs.layout import JobPaths, valid_job_id
 from .jobs.runner import JobCancelled, process
 from .jobs.store import Job, JobStore
+from .pipeline import GUITAR
 from .separators import Registry
 from .settings import Settings
 
@@ -81,12 +84,33 @@ class Worker:
         return self.env
 
     def run_once(self) -> bool:
-        """Process the next queued job. Returns False if the queue was empty."""
+        """Process the next queued job, else the next request for chords. Returns False if there was neither."""
         job = self.store.claim_next()
-        if job is None:
-            return False
-        self.process(job)
-        return True
+        if job is not None:
+            self.process(job)
+            return True
+        job = self.store.claim_chords()
+        if job is not None:
+            self.find_chords(job)
+            return True
+        return False
+
+    def find_chords(self, job: Job) -> None:
+        """Name the chords of a finished job's guitar stem. A failure never touches the job or its stems."""
+        job_id = job["id"]
+        paths = JobPaths.for_job(self.settings.jobs_dir, job_id)
+        try:
+            stem = paths.stem(GUITAR, "wav")
+            if not stem.is_file():
+                raise FileNotFoundError("the guitar stem is missing")
+            result = chords.analyze(stem, fake=self.settings.fake)
+            chords.save(result, paths.chords)
+        except Exception as err:  # noqa: BLE001 - this ends the request, not the worker
+            log.warning("job %s: chords failed", job_id, exc_info=True)
+            self.store.finish_chords(job_id, f"Finding chords failed: {type(err).__name__}: {err}"[:300])
+        else:
+            self.store.finish_chords(job_id)
+            log.info("job %s: chords in %.1f s", job_id, result["elapsed_s"])
 
     def _progress_writer(self, job_id: str):
         interval = self.settings.progress_interval_s

@@ -35,10 +35,11 @@ time and writes `data/jobs/<id>/`. Songs are kept until you delete them
 | `GET /api/jobs/{id}/download.zip?format=wav\|mp3` | all stems + `job.json` |
 | `POST /api/jobs/{id}/cancel`, `DELETE /api/jobs/{id}` | cancel; delete job and files (409 while running) |
 | `POST /api/jobs/{id}/retry` | queue a failed or cancelled job again, without re-uploading |
+| `GET` / `POST /api/jobs/{id}/chords` | read the chords of a done job / ask for them (`status`: none, queued, running, done, error) |
 | `GET /api/models` | whether the model is installed, and the upload limits |
 
 Errors look like `{"detail": {"code": "too_long", "message": "..."}}`. Codes: `too_large` (413),
-`unsupported` (415), `too_long` / `no_audio` / `corrupt` (422), `job_running` / `not_ready` (409), `not_found` (404).
+`unsupported` (415), `too_long` / `no_audio` / `corrupt` (422), `job_running` / `not_ready` / `not_installed` (409), `not_found` (404).
 
 Example:
 
@@ -56,6 +57,7 @@ MODELS.md                the model: source, licence, hashes, measurements
 backend/app/audio        ffprobe validation, ffmpeg decode, WAV/MP3 writing, DSP, waveform peaks
 backend/app/separators   Separator interface, the msst model and its stand-in, registry
 backend/app/pipeline.py  mix -> guitar + rest
+backend/app/chords       chords of the guitar stem: model (worker only), confidence levels, stand-in
 backend/app/cli.py       `gi separate` / `gi doctor` / `gi serve` / `gi worker` (python -m app.cli)
 backend/app/api          FastAPI routes (jobs, SSE events, files, models)
 backend/app/jobs         job store (SQLite), runner (shared by CLI and worker), folder layout

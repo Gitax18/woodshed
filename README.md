@@ -40,6 +40,10 @@ It is a local web app. Your songs are processed on your own machine and are neve
 - The two tracks add back up to the original mix exactly
 - A queue that survives restarts, with live progress, cancel and retry
 
+**Chords**
+- **Find chords** names the chords of the separated guitar and follows along as you play
+- Shows how sure it is: unsure chords are marked, not passed off as fact
+
 **Practice player**
 - One guitar switch: **On**, **Off** (play along) or **Only** (learn by ear)
 - Slow down to 50% without changing the pitch
@@ -69,6 +73,7 @@ It is a local web app. Your songs are processed on your own machine and are neve
 1. Open the app and click **Add a song**, or drop a file onto the library.
 2. Wait while it separates. On a recent MacBook this takes about as long as the song.
 3. Open the song and practise.
+4. Click **Find chords** to see them over time. Click a chord to jump to it.
 
 | Key | Action | Key | Action |
 |---|---|---|---|
@@ -154,9 +159,9 @@ On a Mac, install natively instead: containers cannot use the Apple GPU.
 | | Tested | Notes |
 |---|---|---|
 | Computer | MacBook Air M5, 16 GB, macOS 26.6 | An 8 GB Mac has not been tried |
-| Memory | Model peaked at about 3.3 GB | GPU use is capped at 7 GB (`mps_limit_gb` in `config.toml`) |
-| Disk, install | about 1.1 GB | Python packages 900 MB, web packages 140 MB, model 45 MB |
-| Disk, Docker | image of about 2.3 GB | measured on the Arm build |
+| Memory | Separation peaked at about 3.3 GB, chords at 1.7 GB (3.7 GB for a 10-minute song) | GPU use is capped at 7 GB (`mps_limit_gb` in `config.toml`) |
+| Disk, install | about 1.1 GB | Python packages 950 MB, web packages 140 MB, model 45 MB |
+| Disk, Docker | image of about 2.4 GB | measured on the Arm build |
 | Software | Python 3.11–3.13, Node 22+, ffmpeg, [uv](https://docs.astral.sh/uv/) | uv installs Python if you lack it |
 | Browser | Chromium-based | Firefox and Safari have not been tried |
 
@@ -169,6 +174,7 @@ Measured on the MacBook Air above, on its GPU:
 | Separating a 3 min 5 s song | 3 min 8 s |
 | Separating a 30 s clip | 45 s (model loading is a larger share) |
 | Disk per 3-minute song | about 115 MB, plus about 100 MB once you download the WAV zip |
+| Chords of a 3 min 5 s song | about 5 s, on the CPU |
 | Songs at once | one; others wait in the queue |
 | Limits per file | 100 MB and 10 minutes |
 
@@ -190,13 +196,18 @@ The web server never loads the model; one worker process does, so the app stays 
 ## Limitations and licence
 
 - Separation is not perfect: other instruments can bleed into the guitar, and quiet parts can be lost.
+- Chords are a model's guesses. Their accuracy on separated guitar has not been measured here. Chord changes are
+  not snapped to beats.
+- Chords are optional: to leave them out, install with `uv sync --extra models`.
 - The app has no accounts and listens only on your own machine.
 - This repository has no licence file yet. The licence of the guitar model's weights is not confirmed either
-  (see [MODELS.md](MODELS.md)); check it before you distribute anything.
+  (see [MODELS.md](MODELS.md)), nor that of the chord model's weights; check both before you distribute anything.
 - Only separate music you have the right to use.
 
 ## Credits
 
 [becruily's Mel-Band RoFormer guitar model](https://huggingface.co/becruily/mel-band-roformer-guitar) ·
 [Music-Source-Separation-Training](https://github.com/ZFTurbo/Music-Source-Separation-Training) ·
+[Large-vocabulary chord recognition](https://github.com/music-x-lab/ISMIR2019-Large-Vocabulary-Chord-Recognition) via
+[lv-chordia](https://github.com/openmirlab/lv-chordia) ·
 [wavesurfer.js](https://wavesurfer.xyz) · [Geist](https://vercel.com/font)

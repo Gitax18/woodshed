@@ -18,7 +18,7 @@ def test_create_get_and_schema_version(tmp_path):
     assert job["result"] is None and job["cancel_requested"] is False and job["attempts"] == 0
     JobStore(tmp_path / "db.sqlite3")   # re-opening doesn't re-run migrations
     conn = connect(tmp_path / "db.sqlite3")
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
     assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     try:
         conn.execute("UPDATE jobs SET status = 'bogus'")

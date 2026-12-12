@@ -10,6 +10,7 @@ import {
   type StemMix,
 } from '../audio/engine'
 import { fetchPeaks, mergePeaks, normalizeTogether, type Peaks } from '../audio/peaks'
+import { Chords } from './Chords'
 import { StemTrack } from './StemTrack'
 import { Transport } from './Transport'
 import { Waveform } from './Waveform'
@@ -194,6 +195,8 @@ export function Player({ job }: { job: Job }) {
         </p>
       )}
       {!state.ready && !state.error && <p className="hint">Loading the stems…</p>}
+
+      <Chords jobId={job.id} time={state.time} onSeek={seek} />
 
       <div className="overview">
         <p className="overview-label">

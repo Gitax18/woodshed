@@ -152,3 +152,27 @@ export function formatTime(seconds: number | null | undefined): string {
   const s = Math.floor(seconds)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
+
+// --- chords of the guitar stem (backend/app/api/chords.py) ---------------------------------------
+
+export interface ChordSegment {
+  start: number
+  end: number
+  kind: 'chord' | 'none' | 'silent' // none: playing, but no chord; silent: no guitar
+  chord: string | null // e.g. "A:min7", "G:maj/3"
+  score?: number // the model's own probability, uncalibrated; absent for silence
+  triad_score?: number
+  level?: 'high' | 'medium' | 'low'
+  alt?: { chord: string | null; score: number }
+}
+
+export interface ChordsInfo {
+  status: 'none' | 'queued' | 'running' | 'done' | 'error'
+  available: boolean // false: the optional `chords` extra is not installed
+  error: string | null
+  result: { fake: boolean; duration_s: number; segments: ChordSegment[] } | null
+}
+
+const chordsUrl = (id: string) => `/api/jobs/${encodeURIComponent(id)}/chords`
+export const getChords = (id: string) => request<ChordsInfo>('GET', chordsUrl(id))
+export const requestChords = (id: string) => request<ChordsInfo>('POST', chordsUrl(id))

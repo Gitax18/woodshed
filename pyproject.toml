@@ -26,6 +26,9 @@ models = [
   "msst[mel-band-roformer]==0.1.0",
   "torch>=2.6,<2.12",
 ]
+# Chord names for the guitar stem (Music X Lab's ISMIR 2019 model, weights inside the wheel). Runs on the CPU.
+# Optional: without it the app works and says chords are not installed. Pinned: app/chords calls its internals.
+chords = ["lv-chordia==1.1.0", "audioop-lts; python_version >= '3.13'"]
 dev = ["pytest>=8", "ruff>=0.6", "httpx>=0.27"]
 
 [build-system]

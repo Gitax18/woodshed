@@ -86,6 +86,14 @@ test('upload, progress, practise with the stems, download, reload', async ({ pag
   await page.keyboard.press('Space')
   expect(await engine(page, 'e.snapshot.playing')).toBe(false)
 
+  // chords: asked for, computed by the worker (stand-in), shown, and clickable
+  await page.getByRole('button', { name: 'Find chords' }).click()
+  await expect(page.getByTestId('chord-now')).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('.chord-lane .chord')).toHaveCount(20)
+  await page.locator('.chord-lane .chord').nth(2).click()
+  expect(await engine<number>(page, 'e.snapshot.time')).toBeCloseTo(2, 0)
+  await expect(page.getByTestId('chord-now')).toHaveText('Am?')
+
   // downloads
   for (const href of [
     await page.locator('[data-stem=guitar] a', { hasText: 'WAV' }).getAttribute('href'),

@@ -1,7 +1,7 @@
 # Decisions and research findings
 
 Why the code looks the way it does. Newest decisions are appended at the end. Where this file
-differs from [PLAN.md](PLAN.md), this file is current.
+differs from older text elsewhere, this file is current.
 
 ## Decisions
 
@@ -368,3 +368,37 @@ dependencies. The last commit that has them is `8440f04`.
 - The schema is unchanged: the `options` and `source` columns of the jobs table are now unused.
 - `job.json` keeps `format`/`version`; it no longer has `options` or `profile`.
 - A new model still goes through `config.toml` and `separators/registry.py`.
+
+## D49: Chords of the guitar stem, with lv-chordia (2026-12-12)
+
+Chosen from published specs, issue trackers and reported results; **only the chosen model was run** (the user
+asked not to test them all).
+
+| Candidate | Why not / why |
+|---|---|
+| **lv-chordia** (chosen) | MIT code; uses the torch already installed; Python 3.11–3.13; weights in the wheel; large vocabulary; CPU. [PyPI](https://pypi.org/project/lv-chordia/) |
+| [BTC](https://github.com/jayg996/BTC-ISMIR19) | MIT, but no package, last commit 2020, weight licence asked and unanswered (issues 14, 15) |
+| [CREMA](https://github.com/bmcfee/crema) | TensorFlow; fails on Python 3.12 ([#41](https://github.com/bmcfee/crema/issues/41)); weight licence unclear ([#42](https://github.com/bmcfee/crema/issues/42)) |
+| [madmom](https://github.com/CPJKU/madmom) | model files are non-commercial (CC BY-NC-SA); last release 2018, install problems |
+| [autochord](https://pypi.org/project/autochord/) | TensorFlow, needs a Vamp plugin binary, downloads models at run time |
+| [Chordino](https://github.com/c4dm/nnls-chroma) | GPL, needs a Vamp plugin binary; the Python wrapper stops at Python 3.11 ([chord-extractor](https://pypi.org/project/chord-extractor/)) |
+| [Essentia](https://essentia.upf.edu/reference/std_ChordsDetection.html) | AGPL; major/minor only, marked experimental by its authors; no Linux arm64 wheel |
+
+The most relevant accuracy figures found are a third party's own, on GuitarSet (solo guitar accompaniment),
+from [chordotomy](https://pypi.org/project/chordotomy/), root / maj-min / sevenths: lv-chordia .846 / .893 / .839,
+BTC .809 / .864 / .775, crema .816 / .873 / .785. We have not reproduced them.
+
+How it is built:
+
+- **On demand.** "Find chords" on the song page queues it (`jobs.chords_status`, schema v2); the worker runs it
+  after any waiting separation. The stem flow is unchanged, and songs added earlier work too.
+- **Cached** as `chords.json` in the job folder. `chords.VERSION` invalidates old results.
+- **Optional** `chords` extra (about 50 MB). `make setup` and the Docker image include it.
+- lv-chordia's own function returns bare labels, so `app/chords/recognizer.py` uses its parts and keeps the
+  probabilities. **The version is pinned**: check this module before changing it.
+- **Honest confidence.** Scores are uncalibrated, so the UI mostly uses three levels: clear (exact label ≥ 0.6),
+  only the basic chord (root and triad ≥ 0.6), unsure (shown with "?" and the runner-up).
+- Where the stem is near-silent for over a second, no chord is named, whatever the model says.
+- No beat tracking: chord changes are not snapped to beats.
+- The chord model is not a separator, so it is not in `config.toml` or the registry.
+- Python 3.13 needs `audioop-lts` for lv-chordia's `pydub`; it is in the extra but **not tested** on 3.13.

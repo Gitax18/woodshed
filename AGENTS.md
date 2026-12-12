@@ -19,7 +19,7 @@ Audio were rejected by the user's ear and removed (DECISIONS D48); don't bring t
 ## Commands
 
 ```bash
-make setup          # uv sync (torch, msst)
+make setup          # uv sync (torch, msst, lv-chordia)
 make frontend-setup # npm ci in frontend/ (Node 22+)
 make dev-fake       # web app with a stand-in model: http://127.0.0.1:5173 (Vite) + API :8000 (/api/docs) + worker
 make dev            # the same with the real model;  make api / make worker run one of them
@@ -41,6 +41,7 @@ backend/app/cli.py          `gi separate` (stems + job.json + zip), `gi doctor`,
 backend/app/settings.py     Settings dataclass: [audio]/[jobs]/[server] + GI_DATA_DIR, GI_FAKE
 backend/app/db.py           sqlite3 connection (WAL) + PRAGMA user_version migrations
 backend/app/jobs/           store.py (job queue), runner.py (process(): CLI + worker), layout.py (job folder, allowlists)
+backend/app/chords/         chords of the guitar stem (optional lv-chordia; recognizer.py imports torch: worker only)
 backend/app/worker.py       job worker: claim -> runner.process -> finish/fail; cancel; TTL sweeper
 backend/app/api/            FastAPI: jobs.py, events.py (SSE), files.py (stems, zips), models.py, common.py
 backend/app/audio/          probe.py (ffprobe validation), io.py (ffmpeg decode, write_wav), dsp.py, peaks.py
@@ -72,6 +73,8 @@ Dockerfile, compose*.yaml   deployment image, CPU or CUDA (D44); weights are nev
   checkpoint in MODELS.md (source, files, SHA-256, licence, status).
 - Model weights (`models/`), job data (`data/`), separation output (`results/`) and test songs (`songs_in/`) are
   git-ignored. Never commit them.
+- **Chords never touch the job:** asked for after it is done (`chords_status`), saved as `chords.json`. Never show
+  more certainty than `app/chords/segments.py` gives.
 - **The API process never imports torch** or loads models: only the worker does (`app/worker.py`). Keep heavy work
   out of `app/api/`. Nothing in a request becomes a filesystem path: ids, stem names and formats go through the
   allowlists in `app/jobs/layout.py`.

@@ -220,6 +220,25 @@ progress::-moz-progress-bar { background: var(--accent); }
 .check { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 1.1rem; }
 .check input { accent-color: var(--accent); width: 1.4rem; height: 1.4rem; }
 
+.chords { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.75rem 1rem; }
+.chords h2, .chords p { margin: 0; }
+.chords-ask { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem; }
+.chords-ask .error { flex-basis: 100%; }
+.chord-now { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+.chord-label { display: block; font-size: 0.85rem; color: var(--muted); }
+.chord-now strong { display: block; min-width: 4.5ch; font-size: 2.6rem; font-weight: 650; letter-spacing: -0.03em; line-height: 1.1; }
+.chord-now .chord-next strong { font-size: 1.6rem; color: var(--muted); }
+.chord-sure { flex: 1 1 14rem; }
+.chord-steps { display: inline-flex; gap: 0.5rem; flex-wrap: wrap; }
+.chord-lane { overflow-x: auto; overscroll-behavior-x: contain; padding-block: 4px; }
+.chord-lane ol { position: relative; height: 48px; margin: 0; padding: 0; list-style: none; }
+.chord-lane li { position: absolute; top: 0; bottom: 0; padding-inline: 1px; }
+.chord-lane .chord { width: 100%; height: 100%; min-width: 0; padding: 0; overflow: hidden; white-space: nowrap; font-weight: 600; border-radius: 6px; border: 2px solid var(--control-border); }
+.chord-lane .chord-medium { border-style: dotted; }
+.chord-lane .chord-low { border-style: dashed; color: var(--muted); font-weight: 500; }
+.chord-lane .chord-silent { border: 0; background: var(--surface-2); }
+.chord-lane .chord[aria-current='true'] { background: var(--accent); color: var(--accent-text); border-color: var(--text); }
+
 .wave-wrap { position: relative; }
 .mark { position: absolute; top: 0; bottom: 0; z-index: 1; border-left: 3px solid var(--solo); padding-left: 3px; font-weight: 700; font-size: 0.8rem; line-height: 1; pointer-events: none; }
 /* wavesurfer draws loop handles in half-black, which vanishes on the dark theme */

@@ -18,7 +18,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from ..config import REPO_ROOT, AppConfig, load_config
 from ..jobs.store import JobStore
 from ..settings import Settings
-from . import events, files, jobs, models
+from . import chords, events, files, jobs, models
 from .common import api_error
 
 FORM_OVERHEAD = 1024 * 1024   # multipart boundaries and form fields around the file
@@ -72,7 +72,7 @@ def create_app(settings: Settings | None = None, cfg: AppConfig | None = None,
     def health() -> dict[str, Any]:
         return {"ok": True, "fake": settings.fake}
 
-    for module in (models, jobs, events, files):
+    for module in (models, jobs, events, files, chords):
         app.include_router(module.router)
 
     dist = frontend_dir if frontend_dir is not None else REPO_ROOT / "frontend" / "dist"

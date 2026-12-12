@@ -113,6 +113,26 @@ class JobStore:
             conn.execute("UPDATE jobs SET status = 'cancelled', stage = 'cancelled', finished_at = ? WHERE id = ?",
                          (time.time() if now is None else now, job_id))
 
+    # -- chords (only for finished jobs; the job's own status stays 'done') ----------------------
+    def request_chords(self, job_id: str) -> Job | None:
+        """Queue chord finding for a done job, unless it is already queued or running."""
+        with self._conn() as conn:
+            conn.execute("UPDATE jobs SET chords_status = 'queued', chords_error = NULL WHERE id = ? "
+                         "AND status = 'done' AND (chords_status IS NULL OR chords_status = 'error')", (job_id,))
+        return self.get(job_id)
+
+    def claim_chords(self) -> Job | None:
+        with self._conn() as conn:
+            return _row(conn.execute(
+                "UPDATE jobs SET chords_status = 'running' WHERE id = (SELECT id FROM jobs "
+                "WHERE chords_status = 'queued' ORDER BY created_at, rowid LIMIT 1) "
+                "AND chords_status = 'queued' RETURNING *").fetchone())
+
+    def finish_chords(self, job_id: str, error: str | None = None) -> None:
+        with self._conn() as conn:
+            conn.execute("UPDATE jobs SET chords_status = ?, chords_error = ? WHERE id = ?",
+                         ("error" if error else None, error[:500] if error else None, job_id))
+
     # -- API side -------------------------------------------------------------------------------
     def request_cancel(self, job_id: str, now: float | None = None) -> Job | None:
         """Queued -> cancelled at once; running -> flag the worker; finished jobs are left alone."""
@@ -170,4 +190,7 @@ class JobStore:
                 "UPDATE jobs SET status = 'error', finished_at = ?, "
                 "error = 'The worker stopped while running this job, twice. Try again.' "
                 "WHERE status = 'running' RETURNING id", (now,)).fetchall()]
+            # chords are not retried by themselves: the player offers to try again
+            conn.execute("UPDATE jobs SET chords_status = 'error', chords_error = "
+                         "'The worker stopped while finding chords. Try again.' WHERE chords_status = 'running'")
         return requeued, failed

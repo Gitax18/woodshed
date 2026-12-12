@@ -25,7 +25,7 @@ help:
 	@echo "docker-up / docker-down"
 
 setup:
-	$(UV) sync --extra models --extra dev
+	$(UV) sync --extra models --extra chords --extra dev
 
 frontend-setup:
 	cd frontend && npm ci
