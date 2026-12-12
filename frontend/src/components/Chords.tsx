@@ -120,8 +120,21 @@ function Timeline({ segments, time, onSeek, fake }: { segments: ChordSegment[]; 
       </div>
 
       <p className="hint chord-key">
-        Solid: clear. Dotted: only the basic chord is shown. Dashed with “?”: unsure. These are a model’s guesses; trust
-        your ears.{fake && ' Stand-in chords: no model ran.'}
+        <span>
+          <i className="chord-high" aria-hidden="true" />
+          Sure
+        </span>
+        <span>
+          <i className="chord-medium" aria-hidden="true" />
+          Fairly sure
+        </span>
+        <span>
+          <i className="chord-low" aria-hidden="true">
+            ?
+          </i>
+          Just a guess
+        </span>
+        <span>Trust your ears.{fake && ' Stand-in chords: no model ran.'}</span>
       </p>
     </>
   )

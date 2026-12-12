@@ -8,108 +8,196 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%231d5c99'/%3E%3Cpath fill='%23fff' d='M18.6 6.8a2.2 2.2 0 0 1 2.8 0l10.7 8.8a2.2 2.2 0 0 1 .8 1.7v13.2a2.2 2.2 0 0 1-2.2 2.2H9.3a2.2 2.2 0 0 1-2.2-2.2V17.3a2.2 2.2 0 0 1 .8-1.7Z'/%3E%3Cpath fill='none' stroke='%231d5c99' stroke-width='2.4' stroke-linecap='round' d='M12.4 25.8v-3M16.2 28v-7.4M20 29.6V16.2M23.8 28v-7.4M27.6 25.8v-3'/%3E%3C/svg%3E">
 <style>
 @font-face { font-family: 'Geist'; src: url('assets/geist-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
-:root { --bg: #f3f4f2; --surface: #fff; --text: #15181b; --muted: #555e66; --border: #dadedd; --bar: #1d5c99; --link: #1d5c99; color-scheme: light dark; }
-@media (prefers-color-scheme: dark) { :root { --bg: #101315; --surface: #191d20; --text: #eef1f2; --muted: #a3acb3; --border: #2f363c; --bar: #17456f; --link: #7ab8ee; } }
+:root { --bg: #f5f7fa; --card: #ffffff; --raised: #eceff4; --text: #111827; --text-2: #4b5565; --muted: #667085; --line: rgba(17, 24, 39, 0.1);
+  --blue: #1d5c99; --link: #1d5c99; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0b0d14; --card: #11141c; --raised: #1a1e28; --text: #eef0f5; --text-2: #a3a9b8; --muted: #8b93a7;
+  --line: rgba(238, 240, 245, 0.1); --blue: #17456f; --link: #7ab8ee; } }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-body { margin: 0; font: 1.0625rem/1.55 'Geist', system-ui, sans-serif; color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; }
+body { margin: 0; font: 400 1rem/1.5 'Geist', system-ui, sans-serif; color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; }
 ::selection { background: color-mix(in srgb, var(--link) 30%, transparent); }
 img { display: block; max-width: 100%; height: auto; }
-a { color: var(--link); text-underline-offset: 0.18em; }
-:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
-h1, h2, h3 { line-height: 1.08; text-wrap: balance; margin: 0; letter-spacing: -0.035em; font-weight: 650; }
-h1 { font-size: clamp(2.6rem, 7vw, 5rem); }
-h2 { font-size: clamp(1.9rem, 4vw, 3rem); }
-h3 { font-size: 1.25rem; letter-spacing: -0.02em; }
-p { margin: 0; max-width: 62ch; }
-.wrap { max-width: 1120px; margin-inline: auto; padding-inline: clamp(1.25rem, 5vw, 3rem); }
-.button { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 52px; padding: 0 1.5rem; border-radius: 8px; background: #fff; color: #15181b; font-weight: 600; text-decoration: none; transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
-.button:hover { transform: translateY(-2px); }
-.button.solid { background: var(--bar); color: #fff; }
+a { color: var(--link); text-underline-offset: 0.2em; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+h1, h2, h3 { margin: 0; font-weight: 500; text-wrap: balance; }
+h1 { font-size: clamp(2.5rem, 5.6vw, 4.5rem); line-height: 1.04; letter-spacing: -0.03em; }
+h2 { font-size: clamp(1.75rem, 3.4vw, 2.5rem); line-height: 1.12; letter-spacing: -0.02em; }
+h3 { font-size: 1.125rem; line-height: 1.4; }
+p { margin: 0; max-width: 60ch; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+.wrap { max-width: 1184px; margin-inline: auto; padding-inline: 32px; }
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 20px; border-radius: 8px; background: #fff; color: #111827; font-weight: 500; text-decoration: none; transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), transform 150ms cubic-bezier(0.22, 1, 0.36, 1); }
+.button:hover { background: #e2eef8; }
+.button:active { transform: scale(0.98); }
+.button.small { min-height: 36px; padding: 0 16px; font-size: 0.875rem; }
 
-.hero { background: var(--bar); color: #fff; }
-.top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 80px; }
-.brand { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 1.45rem; font-weight: 650; letter-spacing: -0.04em; }
-.top a { color: #fff; font-weight: 500; min-height: 44px; display: inline-flex; align-items: center; }
-.hero-text { display: grid; justify-items: center; gap: 1.5rem; text-align: center; padding-block: clamp(2.5rem, 7vw, 5rem) 3rem; }
-.hero-text p { font-size: 1.25rem; max-width: 46ch; color: #e3eef8; }
-.actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.75rem 1.5rem; }
-.actions .quiet { color: #fff; min-height: 44px; display: inline-flex; align-items: center; }
-/* the screenshot straddles the edge of the blue field */
-.shot-band { background: linear-gradient(var(--bar) 0 45%, transparent 45%); }
-.shot { border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 24px 60px rgba(21, 24, 27, 0.22); }
+.hero { background: var(--blue); color: #fff; }
+.hero a:not(.button) { color: #fff; }
+nav { display: flex; align-items: center; gap: 32px; min-height: 72px; font-size: 0.9375rem; }
+.brand { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.02em; }
+nav > a:not(.button) { text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+nav > a:not(.button):hover { text-decoration: underline; }
+.split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; gap: 64px; padding-block: 64px 96px; }
+.lede { display: grid; gap: 24px; justify-items: start; }
+.lede p { font-size: 1.1875rem; line-height: 1.6; color: #dceafa; max-width: 40ch; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 8px; }
+.actions a:not(.button) { min-height: 44px; display: inline-flex; align-items: center; }
 
-section { padding-block: clamp(3.5rem, 8vw, 6rem); }
-.head { display: grid; gap: 1rem; margin-bottom: 2.5rem; }
-.head p { color: var(--muted); }
-.steps { list-style: none; margin: 0; padding: 0; counter-reset: step; }
-.steps li { counter-increment: step; display: grid; grid-template-columns: 3.5rem minmax(9rem, 1fr) 2fr; gap: 0.5rem 1.5rem; align-items: baseline; padding-block: 1.5rem; border-top: 1px solid var(--border); }
-.steps li::before { content: counter(step); font-size: 2rem; font-weight: 650; color: var(--link); font-variant-numeric: tabular-nums; }
-.steps p { color: var(--muted); }
+/* the player, drawn in code so it stays readable at any width */
+.player { background: var(--card); color: var(--text); border-radius: 16px; padding: 24px; display: grid; gap: 24px; box-shadow: 0 24px 56px rgba(0, 0, 0, 0.28); }
+.song { display: flex; justify-content: space-between; align-items: center; gap: 12px 16px; flex-wrap: wrap; }
+.song strong { font-weight: 500; }
+.song span { color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.switch { display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 10px; background: var(--raised); font-size: 0.875rem; }
+.switch b, .switch i { font-style: normal; font-weight: 500; padding: 4px 12px; border-radius: 6px; }
+.switch b { background: var(--blue); color: #fff; }
+.switch i { color: var(--text-2); }
+.now { display: flex; align-items: flex-end; gap: 32px; }
+.now small { display: block; font-size: 0.8125rem; color: var(--muted); }
+.now .big { font-size: 6rem; line-height: 0.95; font-weight: 500; letter-spacing: -0.03em; min-width: 1.6ch; }
+.now .next { font-size: 2.5rem; line-height: 1.1; color: var(--muted); font-weight: 500; }
+.now p { margin-left: auto; font-size: 0.875rem; color: var(--text-2); text-align: right; }
+.bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.bars li { display: grid; place-items: center; height: 64px; border-radius: 8px; border: 2px solid var(--line); font-size: 1.375rem; font-weight: 500; }
+.bars .on { background: var(--blue); border-color: var(--blue); color: #fff; }
+.bars .basic { border-style: dotted; border-color: var(--muted); }
+.bars .unsure { border-style: dashed; border-color: var(--muted); color: var(--muted); }
+.wave { display: block; width: 100%; height: 48px; fill: var(--muted); opacity: 0.55; }
+.wave .done { fill: var(--link); }
+
+section { padding-block: 96px; }
+.head { display: grid; gap: 16px; margin-bottom: 48px; }
+.head p { color: var(--text-2); font-size: 1.0625rem; }
+.shot { border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08); }
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; margin-top: 64px; counter-reset: step; }
+.steps li { counter-increment: step; display: grid; align-content: start; gap: 8px; border-top: 1px solid var(--line); padding-top: 16px; }
+.steps li::before { content: counter(step); color: var(--link); font-size: 0.875rem; font-weight: 600; }
+.steps p { color: var(--text-2); }
 
 .play { background: #9ed3b6; color: #0f2a1e; }
-.play .head p { color: #1d4434; }
-.lane { display: flex; gap: 6px; margin: 0 0 2.5rem; padding: 0; list-style: none; }
-.lane li { flex: 1; display: grid; place-items: center; height: clamp(72px, 12vw, 128px); border-radius: 8px; border: 3px solid #0f2a1e; font-size: clamp(1.4rem, 4.5vw, 3.25rem); font-weight: 650; letter-spacing: -0.03em; }
-.lane .now { background: #0f2a1e; color: #fff; }
-.lane .basic { border-style: dotted; }
-.lane .unsure { border-style: dashed; font-weight: 500; }
-.keyline { font-size: 0.95rem; margin-bottom: 2.5rem; }
-.modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.5rem 2rem; margin: 0 0 3rem; }
-.modes div { border-top: 3px solid #0f2a1e; padding-top: 0.9rem; }
-.modes dt { font-size: 1.6rem; font-weight: 650; letter-spacing: -0.03em; }
-.modes dd { margin: 0.3rem 0 0; }
-.panel-shot { border-radius: 12px; box-shadow: 0 16px 40px rgba(15, 42, 30, 0.25); }
+.play .head p, .play dd { color: #1d4434; }
+.lane { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+.lane li { display: grid; place-items: center; height: 120px; border-radius: 10px; border: 2px solid #0f2a1e; font-size: clamp(1.375rem, 4vw, 2.75rem); font-weight: 500; letter-spacing: -0.02em; }
+.lane .on { background: #0f2a1e; color: #fff; }
+.lane .basic { border-style: dotted; border-width: 3px; }
+.lane .unsure { border-style: dashed; }
+.key { display: flex; flex-wrap: wrap; gap: 12px 32px; margin-bottom: 64px; font-weight: 500; }
+.key li { display: inline-flex; align-items: center; gap: 12px; }
+.key i { display: grid; place-items: center; width: 40px; height: 28px; border-radius: 6px; border: 2px solid #0f2a1e; font-style: normal; font-size: 0.875rem; }
+.key .basic { border-style: dotted; border-width: 3px; }
+.key .unsure { border-style: dashed; }
+.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin: 0; }
+.modes div { border-top: 1px solid rgba(15, 42, 30, 0.35); padding-top: 16px; }
+.modes dt { font-size: 1.25rem; font-weight: 500; }
+.modes dd { margin: 4px 0 0; }
 
-.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 2rem 3rem; }
-.facts h3 { margin-bottom: 0.5rem; }
-.facts p { color: var(--muted); }
-.end { background: var(--bar); color: #fff; text-align: center; }
-.end .wrap { display: grid; justify-items: center; gap: 1.5rem; }
-footer { padding-block: 2rem; font-size: 0.9rem; color: var(--muted); }
+.chart { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-bottom: 32px; }
+.chart li { display: flex; align-items: flex-end; height: 96px; padding: 12px; border-radius: 8px; font-size: 0.8125rem; line-height: 1.3; background: var(--c); color: var(--on, #fff); }
 
-@media (max-width: 640px) {
-  .steps li { grid-template-columns: 2.5rem 1fr; }
-  .steps p { grid-column: 2; }
-  .lane { gap: 4px; }
-  .lane li { border-width: 2px; }
-  .panel-shot { display: none; } /* too small to read; the big chords above say it */
+.facts { display: grid; grid-template-columns: 5fr 7fr; gap: 64px; align-items: start; }
+.facts dl { display: grid; margin: 0; }
+.facts dl div { padding-block: 24px; border-top: 1px solid var(--line); display: grid; gap: 4px; }
+.facts dd { margin: 0; color: var(--text-2); max-width: 60ch; }
+.facts dt { font-size: 1.125rem; font-weight: 500; }
+
+.light { background: var(--card); }
+.weights { display: flex; flex-wrap: wrap; gap: 24px 64px; margin-bottom: 64px; }
+.weights div { display: grid; gap: 4px; }
+.weights strong { font-size: 2.5rem; line-height: 1.1; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.weights span { color: var(--text-2); font-size: 0.875rem; }
+.memory { display: grid; gap: 16px; margin-bottom: 16px; }
+.memory li { display: grid; grid-template-columns: 16rem minmax(0, 1fr) 6rem; align-items: center; gap: 16px; }
+.track { height: 16px; border-radius: 4px; background: var(--raised); }
+.track i { display: block; height: 100%; width: calc(var(--gb) / 16 * 100%); border-radius: 4px; background: var(--link); }
+.memory b { font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+.scale { font-size: 0.875rem; color: var(--muted); margin-bottom: 64px; }
+.untested { background: var(--raised); border-radius: 14px; padding: 32px; display: grid; gap: 16px; }
+.untested ul { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 48px; }
+.untested li { display: grid; grid-template-columns: 12px minmax(0, 1fr); gap: 12px; color: var(--text-2); }
+.untested li::before { content: ''; width: 12px; height: 12px; margin-top: 6px; border: 1.5px dashed var(--muted); border-radius: 3px; }
+
+.end { background: var(--blue); color: #fff; }
+.end .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 32px; }
+.end p { color: #dceafa; margin-top: 12px; }
+footer { padding-block: 32px; font-size: 0.875rem; color: var(--muted); }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 32px; }
+footer .credit { color: var(--text); font-size: 1rem; }
+footer .credit a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; }
+
+.enter { animation: rise 400ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.enter.late { animation-delay: 80ms; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+
+@media (max-width: 960px) {
+  .split, .facts { grid-template-columns: minmax(0, 1fr); gap: 48px; }
+  .steps { grid-template-columns: 1fr 1fr; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .button { transition: none; } .button:hover { transform: none; } }
+@media (max-width: 640px) {
+  .wrap { padding-inline: 20px; }
+  nav > a:not(.button) { display: none; }
+  .split { padding-block: 32px 64px; }
+  section { padding-block: 64px; }
+  .player { padding: 16px; gap: 16px; }
+  .now { gap: 24px; flex-wrap: wrap; }
+  .now .big { font-size: 4.5rem; }
+  .now p { flex-basis: 100%; margin: 0; text-align: left; }
+  img.shot { display: none; } /* a whole app window is unreadable here; the drawn player and colour chart stand in */
+  .chart { margin-bottom: 0; }
+  .steps, .modes, .untested ul { grid-template-columns: minmax(0, 1fr); }
+  .steps { margin-top: 0; }
+  .lane { gap: 4px; }
+  .lane li { height: 72px; }
+  .chart { grid-template-columns: repeat(3, 1fr); }
+  .memory { gap: 24px; }
+  .memory li { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; }
+  .memory .track { grid-row: 2; grid-column: 1 / -1; }
+  .untested { padding: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .enter { animation: none; } .button { transition: none; } }
 </style>
 </head>
 <body>
 <header class="hero">
-  <div class="wrap top">
-    <span class="brand">
-      <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><path fill="#fff" d="M18.6 6.8a2.2 2.2 0 0 1 2.8 0l10.7 8.8a2.2 2.2 0 0 1 .8 1.7v13.2a2.2 2.2 0 0 1-2.2 2.2H9.3a2.2 2.2 0 0 1-2.2-2.2V17.3a2.2 2.2 0 0 1 .8-1.7Z"/><path fill="none" stroke="#1d5c99" stroke-width="2.6" stroke-linecap="round" d="M12.4 25.8v-3M16.2 28v-7.4M20 29.6V16.2M23.8 28v-7.4M27.6 25.8v-3"/></svg>
-      Woodshed
-    </span>
-    <a href="https://github.com/Gitax18/woodshed">GitHub</a>
-  </div>
-  <div class="wrap hero-text">
-    <h1>Lift the guitar out of a song</h1>
-    <p>Learn the part by ear, or take its place and play along with the band. Woodshed splits your song, names the chords and slows it down, all on your own computer.</p>
-    <div class="actions">
-      <a class="button" href="https://github.com/Gitax18/woodshed">Get Woodshed on GitHub</a>
-      <a class="quiet" href="#play-along">See how you play along</a>
+  <nav class="wrap" aria-label="Main">
+    <span class="brand"><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><path fill="#fff" d="M18.6 6.8a2.2 2.2 0 0 1 2.8 0l10.7 8.8a2.2 2.2 0 0 1 .8 1.7v13.2a2.2 2.2 0 0 1-2.2 2.2H9.3a2.2 2.2 0 0 1-2.2-2.2V17.3a2.2 2.2 0 0 1 .8-1.7Z"/><path fill="none" stroke="#1d5c99" stroke-width="2.6" stroke-linecap="round" d="M12.4 25.8v-3M16.2 28v-7.4M20 29.6V16.2M23.8 28v-7.4M27.6 25.8v-3"/></svg> Woodshed</span>
+    <a href="#how">How it works</a>
+    <a href="#play-along">Play along</a>
+    <a href="#requirements">What it needs</a>
+    <a class="button small" href="https://github.com/Gitax18/woodshed">GitHub</a>
+  </nav>
+  <div class="wrap split">
+    <div class="lede enter">
+      <h1>Lift the guitar out of a song</h1>
+      <p>Learn the part by ear, or take its place and play along with the band. Woodshed splits your song, names the chords and slows it down, all on your own computer</p>
+      <div class="actions">
+        <a class="button" href="https://github.com/Gitax18/woodshed">Get Woodshed on GitHub</a>
+        <a href="#play-along">See how you play along</a>
+      </div>
+    </div>
+    <div class="player enter late" role="img" aria-label="The Woodshed player: the guitar switched off to play along, the chord playing now is C, the next is G">
+      <div class="song">
+        <div><strong>Porch Light</strong> <span>0:23 / 1:12</span></div>
+        <div class="switch"><i>On</i><b>Guitar off</b><i>Only</i></div>
+      </div>
+      <div class="now">
+        <div><small>Now</small><div class="big">C</div></div>
+        <div><small>Next</small><div class="next">G</div></div>
+        <p>Sure<br>Speed 70 %</p>
+      </div>
+      <ul class="bars"><li>Em</li><li class="on">C</li><li>G</li><li>D</li><li class="basic">Am</li><li>C</li><li>G</li><li class="unsure">D?</li></ul>
+      <svg class="wave" viewBox="0 0 576 48" preserveAspectRatio="none" aria-hidden="true"><rect class="done" x="0" y="19" width="3" height="10" rx="1.5"/><rect class="done" x="6" y="11" width="3" height="26" rx="1.5"/><rect class="done" x="12" y="5" width="3" height="37" rx="1.5"/><rect class="done" x="18" y="4" width="3" height="39" rx="1.5"/><rect class="done" x="24" y="8" width="3" height="32" rx="1.5"/><rect class="done" x="30" y="14" width="3" height="20" rx="1.5"/><rect class="done" x="36" y="19" width="3" height="10" rx="1.5"/><rect class="done" x="42" y="16" width="3" height="16" rx="1.5"/><rect class="done" x="48" y="16" width="3" height="16" rx="1.5"/><rect class="done" x="54" y="18" width="3" height="11" rx="1.5"/><rect class="done" x="60" y="17" width="3" height="13" rx="1.5"/><rect class="done" x="66" y="17" width="3" height="14" rx="1.5"/><rect class="done" x="72" y="18" width="3" height="11" rx="1.5"/><rect class="done" x="78" y="13" width="3" height="21" rx="1.5"/><rect class="done" x="84" y="8" width="3" height="32" rx="1.5"/><rect class="done" x="90" y="5" width="3" height="38" rx="1.5"/><rect class="done" x="96" y="6" width="3" height="35" rx="1.5"/><rect class="done" x="102" y="12" width="3" height="23" rx="1.5"/><rect class="done" x="108" y="17" width="3" height="13" rx="1.5"/><rect class="done" x="114" y="9" width="3" height="30" rx="1.5"/><rect class="done" x="120" y="4" width="3" height="40" rx="1.5"/><rect class="done" x="126" y="4" width="3" height="40" rx="1.5"/><rect class="done" x="132" y="8" width="3" height="32" rx="1.5"/><rect class="done" x="138" y="15" width="3" height="18" rx="1.5"/><rect class="done" x="144" y="17" width="3" height="13" rx="1.5"/><rect class="done" x="150" y="14" width="3" height="19" rx="1.5"/><rect class="done" x="156" y="14" width="3" height="19" rx="1.5"/><rect class="done" x="162" y="17" width="3" height="14" rx="1.5"/><rect class="done" x="168" y="18" width="3" height="11" rx="1.5"/><rect class="done" x="174" y="18" width="3" height="12" rx="1.5"/><rect class="done" x="180" y="18" width="3" height="12" rx="1.5"/><rect class="done" x="186" y="13" width="3" height="21" rx="1.5"/><rect class="done" x="192" y="8" width="3" height="31" rx="1.5"/><rect class="done" x="198" y="6" width="3" height="35" rx="1.5"/><rect x="204" y="8" width="3" height="31" rx="1.5"/><rect x="210" y="14" width="3" height="19" rx="1.5"/><rect x="216" y="15" width="3" height="17" rx="1.5"/><rect x="222" y="7" width="3" height="33" rx="1.5"/><rect x="228" y="3" width="3" height="42" rx="1.5"/><rect x="234" y="4" width="3" height="40" rx="1.5"/><rect x="240" y="8" width="3" height="31" rx="1.5"/><rect x="246" y="16" width="3" height="16" rx="1.5"/><rect x="252" y="16" width="3" height="15" rx="1.5"/><rect x="258" y="13" width="3" height="22" rx="1.5"/><rect x="264" y="13" width="3" height="22" rx="1.5"/><rect x="270" y="16" width="3" height="16" rx="1.5"/><rect x="276" y="19" width="3" height="10" rx="1.5"/><rect x="282" y="18" width="3" height="11" rx="1.5"/><rect x="288" y="17" width="3" height="13" rx="1.5"/><rect x="294" y="13" width="3" height="21" rx="1.5"/><rect x="300" y="9" width="3" height="30" rx="1.5"/><rect x="306" y="7" width="3" height="33" rx="1.5"/><rect x="312" y="10" width="3" height="28" rx="1.5"/><rect x="318" y="16" width="3" height="15" rx="1.5"/><rect x="324" y="13" width="3" height="21" rx="1.5"/><rect x="330" y="6" width="3" height="36" rx="1.5"/><rect x="336" y="2" width="3" height="43" rx="1.5"/><rect x="342" y="4" width="3" height="40" rx="1.5"/><rect x="348" y="9" width="3" height="29" rx="1.5"/><rect x="354" y="17" width="3" height="14" rx="1.5"/><rect x="360" y="14" width="3" height="19" rx="1.5"/><rect x="366" y="11" width="3" height="25" rx="1.5"/><rect x="372" y="12" width="3" height="24" rx="1.5"/><rect x="378" y="15" width="3" height="18" rx="1.5"/><rect x="384" y="18" width="3" height="12" rx="1.5"/><rect x="390" y="19" width="3" height="10" rx="1.5"/><rect x="396" y="17" width="3" height="13" rx="1.5"/><rect x="402" y="14" width="3" height="20" rx="1.5"/><rect x="408" y="10" width="3" height="28" rx="1.5"/><rect x="414" y="9" width="3" height="30" rx="1.5"/><rect x="420" y="11" width="3" height="25" rx="1.5"/><rect x="426" y="18" width="3" height="12" rx="1.5"/><rect x="432" y="12" width="3" height="24" rx="1.5"/><rect x="438" y="5" width="3" height="38" rx="1.5"/><rect x="444" y="2" width="3" height="43" rx="1.5"/><rect x="450" y="4" width="3" height="39" rx="1.5"/><rect x="456" y="11" width="3" height="26" rx="1.5"/><rect x="462" y="19" width="3" height="10" rx="1.5"/><rect x="468" y="13" width="3" height="22" rx="1.5"/><rect x="474" y="10" width="3" height="28" rx="1.5"/><rect x="480" y="10" width="3" height="27" rx="1.5"/><rect x="486" y="14" width="3" height="20" rx="1.5"/><rect x="492" y="17" width="3" height="13" rx="1.5"/><rect x="498" y="19" width="3" height="10" rx="1.5"/><rect x="504" y="18" width="3" height="12" rx="1.5"/><rect x="510" y="14" width="3" height="19" rx="1.5"/><rect x="516" y="11" width="3" height="25" rx="1.5"/><rect x="522" y="10" width="3" height="27" rx="1.5"/><rect x="528" y="13" width="3" height="21" rx="1.5"/><rect x="534" y="18" width="3" height="11" rx="1.5"/><rect x="540" y="10" width="3" height="27" rx="1.5"/><rect x="546" y="4" width="3" height="39" rx="1.5"/><rect x="552" y="2" width="3" height="43" rx="1.5"/><rect x="558" y="5" width="3" height="38" rx="1.5"/><rect x="564" y="12" width="3" height="24" rx="1.5"/><rect x="570" y="18" width="3" height="12" rx="1.5"/></svg>
     </div>
   </div>
 </header>
 
 <main>
-  <div class="shot-band">
+  <section id="how">
     <div class="wrap">
+      <div class="head"><h2>From a song to a practice session</h2></div>
       <picture>
         <source srcset="assets/song-dark.png" media="(prefers-color-scheme: dark)">
         <img class="shot" src="assets/song-light.png" width="1360" height="1020" alt="A song in Woodshed: the transport with the guitar switch, the chords over time, and the waveforms with a loop set">
       </picture>
-    </div>
-  </div>
-
-  <section>
-    <div class="wrap">
-      <div class="head"><h2>From a song to a practice session</h2></div>
       <ol class="steps">
         <li><h3>Add a song</h3><p>Drop in an MP3, WAV, FLAC or M4A, up to 10 minutes long.</p></li>
         <li><h3>Get two tracks</h3><p>The guitar, and everything else. On a recent MacBook this takes about as long as the song.</p></li>
@@ -125,16 +213,17 @@ footer { padding-block: 2rem; font-size: 0.9rem; color: var(--muted); }
         <h2>Play along, with the chords in front of you</h2>
         <p>Chords come from the separated guitar, with how sure the model is about each one. An unsure chord looks unsure.</p>
       </div>
-      <ul class="lane" aria-label="Example of the chord display">
-        <li>Em</li><li class="now">C</li><li>G</li><li class="basic">Am</li><li class="unsure">D?</li>
+      <ul class="lane" aria-label="Example of the chord display"><li>Em</li><li class="on">C</li><li>G</li><li class="basic">Am</li><li class="unsure">D?</li></ul>
+      <ul class="key">
+        <li><i></i>Sure</li>
+        <li><i class="basic"></i>Fairly sure</li>
+        <li><i class="unsure">?</i>Just a guess</li>
       </ul>
-      <p class="keyline">Solid: clear. Dotted: only the basic chord is likely. Dashed with “?”: unsure.</p>
       <dl class="modes">
         <div><dt>Guitar only</dt><dd>Hear exactly what the part does.</dd></div>
         <div><dt>Guitar off</dt><dd>The band without the guitarist. That is your seat.</dd></div>
         <div><dt>Guitar on</dt><dd>The original, to check yourself against.</dd></div>
       </dl>
-      <img class="panel-shot" src="assets/chords.png" width="1190" height="222" loading="lazy" alt="The chord panel in Woodshed: the current chord C, next chord G, and a scrolling lane of chords">
     </div>
   </section>
 
@@ -144,27 +233,74 @@ footer { padding-block: 2rem; font-size: 0.9rem; color: var(--muted); }
         <h2>Every song gets its own guitar finish</h2>
         <p>Your library is painted like a factory colour chart, so you find a song before you read its name.</p>
       </div>
+      <ul class="chart" aria-label="The six finishes">
+        <li style="--c:#2670a8">Lake Blue</li><li style="--c:#c6372f">Fiesta Red</li><li style="--c:#9ed3b6;--on:#0f2a1e">Surf Green</li>
+        <li style="--c:#c4a768;--on:#241c08">Shoreline Gold</li><li style="--c:#a9c9da;--on:#0e2331">Sonic Blue</li><li style="--c:#86415a">Burgundy Mist</li>
+      </ul>
       <img class="shot" src="assets/library.png" width="1920" height="1200" loading="lazy" alt="The song library: six songs, each painted in a different vintage guitar colour">
     </div>
   </section>
 
   <section>
     <div class="wrap facts">
-      <div><h3>Your songs stay with you</h3><p>Everything is processed on your machine. Nothing is uploaded, and there is no account.</p></div>
-      <div><h3>You install it yourself</h3><p>A few commands in a terminal. Fully tried on an Apple Silicon Mac. There are steps for Linux, Windows and Docker, which have had less testing.</p></div>
-      <div><h3>Honest about limits</h3><p>Other instruments can bleed into the guitar, and chords are a model’s guesses. Trust your ears.</p></div>
+      <h2>Before you install</h2>
+      <dl>
+        <div><dt>Your songs stay with you</dt><dd>Everything is processed on your machine. Nothing is uploaded, and there is no account.</dd></div>
+        <div><dt>You install it yourself</dt><dd>A few commands in a terminal. Fully tried on an Apple Silicon Mac. There are steps for Linux, Windows and Docker, which have had less testing.</dd></div>
+        <div><dt>Honest about limits</dt><dd>Other instruments can bleed into the guitar, and chords are a model’s guesses. Trust your ears.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="light" id="requirements">
+    <div class="wrap">
+      <div class="head">
+        <h2>Small models that run on a 16 GB Mac</h2>
+        <p>Both models are small downloads and run on your own machine, with no cloud service. Small does not mean instant: separating takes about as long as the song, and the Mac is busy while it works.</p>
+      </div>
+      <div class="weights">
+        <div><strong>45 MB</strong><span>guitar model, on the Apple GPU</span></div>
+        <div><strong>29 MB</strong><span>chord model, on the CPU</span></div>
+        <div><strong>1.1 GB</strong><span>whole install, with its libraries</span></div>
+      </div>
+      <ul class="memory" aria-label="Peak memory measured, out of 16 GB">
+        <li><span>Separating a 30-second clip</span><span class="track"><i style="--gb:3.5"></i></span><b>3.5 GB</b></li>
+        <li><span>Chords for a 3-minute song</span><span class="track"><i style="--gb:1.7"></i></span><b>1.7 GB</b></li>
+        <li><span>Chords for a 10-minute song</span><span class="track"><i style="--gb:3.7"></i></span><b>3.7 GB</b></li>
+      </ul>
+      <p class="scale">Peak memory, with the full bar standing for 16 GB. Measured on one machine: a MacBook Air M5 with 16 GB, macOS 26.6. The app stops the guitar model from taking more than 7 GB of GPU memory.</p>
+      <div class="untested">
+        <h3>What we have not tested</h3>
+        <ul>
+          <li>Memory while separating a full song. A 3-minute song ran, but only the 30-second clip was measured</li>
+          <li>Separating a 10-minute song from start to finish</li>
+          <li>Peak memory when chords run right after separation</li>
+          <li>Other heavy apps open at the same time</li>
+          <li>Macs with 8 GB, and Intel Macs</li>
+          <li>The real guitar model on Linux, Windows, Docker or an NVIDIA GPU</li>
+          <li>Firefox, Safari and screen readers</li>
+          <li>Python 3.13 with the chord feature</li>
+          <li>How accurate the chords are on a separated guitar</li>
+          <li>Careful listening for clicks at the loop point and sound quality at half speed</li>
+        </ul>
+      </div>
     </div>
   </section>
 
   <section class="end">
     <div class="wrap">
-      <h2>Take it to the woodshed</h2>
-      <p>Setup steps, requirements and source are in the repository.</p>
+      <div>
+        <h2>Take it to the woodshed</h2>
+        <p>Setup steps, requirements and source are in the repository.</p>
+      </div>
       <a class="button" href="https://github.com/Gitax18/woodshed">Get Woodshed on GitHub</a>
     </div>
   </section>
 </main>
 
-<footer><div class="wrap">Only separate music you have the right to use. Screenshots use generated audio and made-up song names.</div></footer>
+<footer><div class="wrap">
+  <p class="credit">Built by <a href="https://gitanshu.me">Gitanshu Sankhla</a></p>
+  <p>Only separate music you have the right to use. Screenshots use generated audio and made-up song names.</p>
+</div></footer>
 </body>
 </html>

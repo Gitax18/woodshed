@@ -236,6 +236,11 @@ progress::-moz-progress-bar { background: var(--accent); }
 .chord-lane .chord { width: 100%; height: 100%; min-width: 0; padding: 0; overflow: hidden; white-space: nowrap; font-weight: 600; border-radius: 6px; border: 2px solid var(--control-border); }
 .chord-lane .chord-medium { border-style: dotted; }
 .chord-lane .chord-low { border-style: dashed; color: var(--muted); font-weight: 500; }
+.chord-key { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+.chord-key span { display: inline-flex; align-items: center; gap: 0.5rem; }
+.chord-key i { display: grid; place-items: center; width: 2rem; height: 1.25rem; border-radius: 4px; border: 2px solid var(--control-border); font-style: normal; font-weight: 600; font-size: 0.75rem; }
+.chord-key .chord-medium { border-style: dotted; }
+.chord-key .chord-low { border-style: dashed; }
 .chord-lane .chord-silent { border: 0; background: var(--surface-2); }
 .chord-lane .chord[aria-current='true'] { background: var(--accent); color: var(--accent-text); border-color: var(--text); }
 

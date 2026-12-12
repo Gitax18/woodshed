@@ -50,7 +50,7 @@ export function shownName(s: ChordSegment): string {
 export function certainty(s: ChordSegment): string {
   if (s.kind === 'silent') return 'No guitar here'
   const other = s.alt?.chord ? chordName(s.alt.chord) : 'no chord'
-  if (s.level === 'high') return s.chord ? 'Clear' : 'Guitar, but no chord'
+  if (s.level === 'high') return s.chord ? 'Sure' : 'Guitar, but no chord'
   if (!s.chord) return `Unsure: maybe no chord, maybe ${other}`
   if (s.level === 'medium') {
     const full = chordName(s.chord)

@@ -80,9 +80,9 @@ Click **Find chords** on a song. Woodshed listens to the separated guitar, not t
 
 | On screen | Meaning |
 |---|---|
-| Solid box, full name (`Am7`) | The model is clear about this chord |
-| Dotted box, simple name (`Am`) | The basic chord is likely; the exact one (7th, bass note) is not |
-| Dashed box with `?` (`Am?`) | Unsure. The second guess is shown with it |
+| Solid box, full name (`Am7`) | **Sure** |
+| Dotted box, simple name (`Am`) | **Fairly sure**: it is some kind of A minor |
+| Dashed box with `?` (`Am?`) | **Just a guess**: check it by ear |
 | Empty grey block | No guitar playing there |
 
 Finding chords takes a few seconds on the CPU and the result is saved with the song. These are a model's guesses and
