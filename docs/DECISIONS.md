@@ -350,7 +350,8 @@ facts come from search results and mirrors (marked V\* in MODELS.md).
 
 ## D47: Woodshed: the UI redesign (2026-12-12)
 
-- The app is named **Woodshed** in the UI (user's choice). Repository, packages and env vars keep their names.
+- The app is named **Woodshed** in the UI (user's choice). The folder and GitHub repository are `woodshed`; packages, the Docker image and env vars
+  keep their old names.
 - The home screen is the song library; upload moved to `/add`. Songs are kept until deleted (`ttl_hours = 0`;
   a positive value still expires them). `expires_at` is null then.
 - Look: "Factory colours", with Geist after the user asked for a more modern font. DESIGN.md holds the rules.

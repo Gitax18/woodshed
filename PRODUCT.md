@@ -48,7 +48,7 @@ copy (natively on a Mac, or with Docker elsewhere).
 
 ## Brand Commitments
 
-Name: Woodshed (the app; the repository and packages are still `guitar-isolator`). The name has not been
+Name: Woodshed (the app; packages and the Docker image are still `guitar-isolator`). The name has not been
 checked against trademarks or existing products.
 
 ## Evidence on Hand

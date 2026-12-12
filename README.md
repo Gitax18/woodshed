@@ -1,6 +1,6 @@
-# guitar-isolator
+# Woodshed
 
-The app is called **Woodshed**: a library of your songs (`/`), **Add a song** (`/add`), a practice page per song
+**Woodshed** is a library of your songs (`/`), **Add a song** (`/add`), a practice page per song
 (`/jobs/<id>`) and Help (`/help`). The look is described in [DESIGN.md](DESIGN.md).
 
 Isolate the **guitar** from a song to practise with, plus a "rest of the mix" backing track. Upload a song in the
