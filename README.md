@@ -15,6 +15,7 @@
 <p align="center">
   <a href="#about">About</a> ·
   <a href="#features">Features</a> ·
+  <a href="#play-along">Play along</a> ·
   <a href="#usage">Usage</a> ·
   <a href="#setup">Setup</a> ·
   <a href="#system-requirements">Requirements</a> ·
@@ -27,7 +28,7 @@
 
 Woodshed takes a song and splits it into two tracks: **the guitar** and **everything else**. Then it gives you a player
 built for practice. Listen to the guitar on its own to work out what is being played, or mute it and play the part
-yourself with the rest of the band. Slow the hard bit down, loop it, and go again.
+yourself with the rest of the band. **See the chords as they go by**, slow the hard bit down, loop it, and go again.
 
 It is a local web app. Your songs are processed on your own machine and are never uploaded anywhere.
 
@@ -39,10 +40,6 @@ It is a local web app. Your songs are processed on your own machine and are neve
 - Guitar and backing track from any MP3, WAV, FLAC or M4A, using becruily's Mel-Band RoFormer guitar model
 - The two tracks add back up to the original mix exactly
 - A queue that survives restarts, with live progress, cancel and retry
-
-**Chords**
-- **Find chords** names the chords of the separated guitar and follows along as you play
-- Shows how sure it is: unsure chords are marked, not passed off as fact
 
 **Practice player**
 - One guitar switch: **On**, **Off** (play along) or **Only** (learn by ear)
@@ -57,7 +54,7 @@ It is a local web app. Your songs are processed on your own machine and are neve
 - Download each track as WAV or MP3, or everything as a zip
 - Light and dark mode, and layouts for phone-width screens
 
-![The practice player with a loop set](docs/assets/song-light.png)
+![The practice player with chords and a loop set](docs/assets/song-light.png)
 
 <details>
 <summary>Dark mode</summary>
@@ -67,6 +64,36 @@ It is a local web app. Your songs are processed on your own machine and are neve
 </details>
 
 <sub>Screenshots use generated sample audio and made-up song names.</sub>
+
+## Play along
+
+Turn the guitar **Off** and you have a backing track with the chords on screen: the band keeps playing, you take the
+guitar's place.
+
+![The chord panel: the chord playing now, the next one, and a lane of chords over the song](docs/assets/chords.png)
+
+Click **Find chords** on a song. Woodshed listens to the separated guitar, not the whole mix, and shows:
+
+- **Now and next**, in type large enough to read from a music stand
+- **A chord lane** that scrolls with the song. Click a chord to jump to it, or step with **Previous** and **Next chord**
+- **How sure it is** about every chord:
+
+| On screen | Meaning |
+|---|---|
+| Solid box, full name (`Am7`) | The model is clear about this chord |
+| Dotted box, simple name (`Am`) | The basic chord is likely; the exact one (7th, bass note) is not |
+| Dashed box with `?` (`Am?`) | Unsure. The second guess is shown with it |
+| Empty grey block | No guitar playing there |
+
+Finding chords takes a few seconds on the CPU and the result is saved with the song. These are a model's guesses and
+their accuracy on separated guitar has not been measured: use them as a starting point and trust your ears.
+
+### A practice session
+
+1. **Listen:** set the guitar to **Only** and follow the chords to hear how the part is played.
+2. **Break it down:** drag across the hard bar to loop it, and slow it to 70%. The pitch stays the same.
+3. **Play it:** set the guitar to **Off** and play along with the band.
+4. **Speed up:** step back to 85%, then 100%.
 
 ## Usage
 
